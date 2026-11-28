@@ -49,7 +49,7 @@ export default function Loja() {
             {l.logo ? (
               <Image source={{ uri: l.logo }} style={{ width: '100%', height: '100%' }} contentFit="contain" />
             ) : (
-              <Ionicons name="image-outline" size={28} color={colors.blue} />
+              <Ionicons name="image-outline" size={28} color={colors.neon} />
             )}
           </Pressable>
           <View style={{ flex: 1, gap: 8 }}>

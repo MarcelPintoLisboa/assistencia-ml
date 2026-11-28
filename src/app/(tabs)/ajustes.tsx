@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import Constants from 'expo-constants';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
-import { LinearGradient } from 'expo-linear-gradient';
+import { ArteGamer } from '../../components/ArteGamer';
 import * as Linking from 'expo-linking';
 import { Alert, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { celularFormatado, CONTATO, LINKS } from '../../lib/contato';
@@ -40,14 +40,9 @@ export default function Ajustes() {
       <Text style={st.h1}>Menu</Text>
 
       <View style={st.banner}>
-        <Image source={require('../../../assets/marca.png')} style={StyleSheet.absoluteFill} contentFit="cover" />
-        <LinearGradient colors={['transparent', 'rgba(5,11,26,0.9)']} style={StyleSheet.absoluteFill} />
+        <ArteGamer />
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-          {loja.logo && (
-            <View style={st.bannerLogo}>
-              <Image source={{ uri: loja.logo }} style={{ width: '100%', height: '100%' }} contentFit="contain" />
-            </View>
-          )}
+          <Image source={require('../../../assets/logo.png')} style={st.bannerLogo} contentFit="cover" accessibilityLabel="Logo" />
           <View style={{ flex: 1 }}>
             <Text style={st.bannerTitulo} numberOfLines={2}>{loja.nome || 'Assistência ML'}</Text>
             <Text style={st.bannerSub}>Assistência técnica de drones e video games</Text>
@@ -218,8 +213,8 @@ function Num({ n, label }: { n: number; label: string }) {
 
 const st = StyleSheet.create({
   h1: { color: colors.text, fontSize: 26, fontWeight: '800', marginBottom: 12 },
-  banner: { height: 150, borderRadius: radius.lg, overflow: 'hidden', justifyContent: 'flex-end', padding: 16 },
-  bannerLogo: { width: 56, height: 56, borderRadius: 12, backgroundColor: '#fff', padding: 4, overflow: 'hidden' },
+  banner: { height: 170, borderRadius: radius.lg, overflow: 'hidden', justifyContent: 'flex-end', padding: 16, borderWidth: 1, borderColor: colors.primary + '55' },
+  bannerLogo: { width: 64, height: 64, borderRadius: 32, borderWidth: 2, borderColor: colors.neon },
   bannerTitulo: { color: colors.text, fontSize: 22, fontWeight: '800' },
   bannerSub: { color: colors.textSec, fontSize: 13 },
   nota: { color: colors.textMuted, fontSize: 12, marginTop: 8 },

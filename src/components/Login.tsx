@@ -1,5 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
+import { ArteGamer } from './ArteGamer';
 import React, { useState } from 'react';
 import {
   ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
@@ -36,7 +37,10 @@ export default function Login() {
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={s.scroll} keyboardShouldPersistTaps="handled">
-          <Image source={require('../../assets/marca.png')} style={s.marca} contentFit="cover" />
+          <View style={s.marca}>
+            <ArteGamer escurecer={false} />
+            <Image source={require('../../assets/logo.png')} style={s.logo} contentFit="cover" accessibilityLabel="Logo" />
+          </View>
           <Text style={s.app}>Assistência ML</Text>
           <Text style={s.sub}>Ordens, clientes e vendas salvos na nuvem.</Text>
 
@@ -83,7 +87,11 @@ export default function Login() {
 
 const s = StyleSheet.create({
   scroll: { flexGrow: 1, justifyContent: 'center', padding: 20, width: '100%', maxWidth: 480, alignSelf: 'center' },
-  marca: { width: '100%', height: 150, borderRadius: radius.lg, marginBottom: 18 },
+  marca: {
+    width: '100%', height: 230, borderRadius: radius.lg, marginBottom: 18, overflow: 'hidden',
+    alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.primary + '55',
+  },
+  logo: { width: 170, height: 170, borderRadius: 85, borderWidth: 2, borderColor: colors.neon },
   app: { color: colors.text, fontSize: 26, fontWeight: '800', textAlign: 'center' },
   sub: { color: colors.textSec, textAlign: 'center', marginTop: 6, marginBottom: 22 },
   card: { backgroundColor: colors.card, borderRadius: radius.lg, padding: 20, borderWidth: 1, borderColor: colors.border },

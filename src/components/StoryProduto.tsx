@@ -85,9 +85,9 @@ export const StoryProduto = forwardRef<ComponentRef<typeof View>, { p: Produto; 
             <Text style={{ color: '#fff', fontWeight: '900', fontSize: 14 * u, letterSpacing: 1 * u }}>{usado ? 'USADO' : 'NOVO'}</Text>
           </View>
           {p.produto3d && (
-            <View style={{ position: 'absolute', top: 12 * u, right: 12 * u, flexDirection: 'row', alignItems: 'center', gap: 4 * u, backgroundColor: colors.blue, borderRadius: 99, paddingHorizontal: 12 * u, paddingVertical: 6 * u }}>
-              <Ionicons name="cube" size={13 * u} color="#fff" />
-              <Text style={{ color: '#fff', fontWeight: '900', fontSize: 14 * u, letterSpacing: 1 * u }}>3D</Text>
+            <View style={{ position: 'absolute', top: 12 * u, right: 12 * u, flexDirection: 'row', alignItems: 'center', gap: 4 * u, backgroundColor: colors.neon, borderRadius: 99, paddingHorizontal: 12 * u, paddingVertical: 6 * u }}>
+              <Ionicons name="cube" size={13 * u} color={colors.bg} />
+              <Text style={{ color: colors.bg, fontWeight: '900', fontSize: 14 * u, letterSpacing: 1 * u }}>3D</Text>
             </View>
           )}
         </View>

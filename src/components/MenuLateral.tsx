@@ -81,15 +81,7 @@ export function MenuLateral() {
   return (
     <View style={st.menu}>
       <View style={st.marca}>
-        {loja.logo ? (
-          <View style={[st.logo, { backgroundColor: '#fff', padding: 2 }]}>
-            <Image source={{ uri: loja.logo }} style={{ width: '100%', height: '100%' }} contentFit="contain" />
-          </View>
-        ) : (
-          <View style={st.logo}>
-            <Ionicons name="build" size={18} color={colors.bg} />
-          </View>
-        )}
+        <Image source={require('../../assets/logo.png')} style={st.logo} contentFit="cover" accessibilityLabel="Logo" />
         <View style={{ flex: 1 }}>
           <Text style={st.nome} numberOfLines={1}>{loja.nome || 'Assistência ML'}</Text>
           <Text style={st.sub}>Drones & Video Games</Text>
@@ -162,10 +154,7 @@ function ItemMenu({ item, ativo }: { item: Item; ativo: boolean }) {
 const st = StyleSheet.create({
   menu: { width: LARGURA_MENU, backgroundColor: colors.bgAlt, borderRightWidth: 1, borderRightColor: colors.border, paddingTop: 18 },
   marca: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, marginBottom: 16 },
-  logo: {
-    width: 38, height: 38, borderRadius: radius.md, backgroundColor: colors.primary, alignItems: 'center',
-    justifyContent: 'center', overflow: 'hidden',
-  },
+  logo: { width: 44, height: 44, borderRadius: 22, borderWidth: 1.5, borderColor: colors.neon },
   nome: { color: colors.text, fontWeight: '800', fontSize: 15 },
   sub: { color: colors.textMuted, fontSize: 11 },
   rapidas: { flexDirection: 'row', gap: 8, paddingHorizontal: 12, marginBottom: 14 },

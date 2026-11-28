@@ -25,8 +25,10 @@ export default function TabsLayout() {
         tabBarActiveTintColor: colors.primary,
         tabBarInactiveTintColor: colors.textMuted,
         // no desktop a navegação fica no menu lateral
-        tabBarStyle: desktop ? { display: 'none' } : { backgroundColor: colors.bgAlt, borderTopColor: colors.border },
-        tabBarLabelStyle: { fontSize: 10, fontWeight: '600' },
+        tabBarStyle: desktop
+          ? { display: 'none' }
+          : { backgroundColor: '#03050C', borderTopColor: colors.primary + '55', borderTopWidth: 1 },
+        tabBarLabelStyle: { fontSize: 10, fontWeight: '700', letterSpacing: 0.3 },
         sceneStyle: { backgroundColor: colors.bg },
       }}
     >

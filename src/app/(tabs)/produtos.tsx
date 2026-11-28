@@ -55,7 +55,7 @@ export default function Produtos() {
           opcoes={[
             { value: 'todos', label: 'Todos' },
             { value: 'baixo', label: 'Estoque baixo', color: colors.warning },
-            { value: '3d', label: 'Produtos 3D', color: colors.blue },
+            { value: '3d', label: 'Produtos 3D', color: colors.neon },
             ...(Object.keys(CATEGORIA) as CategoriaProduto[]).map((c) => ({ value: c as Filtro, label: CATEGORIA[c].label })),
           ]}
           valor={filtro}
@@ -101,7 +101,7 @@ export default function Produtos() {
                 <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}>
                   <Badge label={p.estoque <= 0 ? 'Sem estoque' : `${p.estoque} un.`} color={p.estoque <= 0 ? colors.critical : baixo ? colors.warning : colors.primary} icon={baixo ? 'alert-circle' : 'cube-outline'} />
                   {p.usado ? <Badge label="Usado" color={colors.seriesOut} icon="refresh-outline" /> : <Badge label="Novo" color={colors.good} icon="sparkles-outline" />}
-                  {p.produto3d && <Badge label="3D" color={colors.blue} icon="cube" />}
+                  {p.produto3d && <Badge label="3D" color={colors.neon} icon="cube" />}
                   {ehAdmin && <Text style={{ color: colors.textSec, fontSize: 12 }}>Custo {fmtMoeda(p.custo)} · margem {margem}%</Text>}
                 </View>
               </View>

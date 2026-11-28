@@ -11,6 +11,7 @@ import {
   View,
   ViewStyle,
 } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useDesktop } from '../lib/desktop';
 import { colors, radius, space } from '../theme';
 
@@ -44,7 +45,8 @@ export function CabecalhoTela({
   if (!desktop) {
     return (
       <>
-        <Text style={s.h1}>{titulo}</Text>
+        <Text style={[s.h1, { marginBottom: 6 }]}>{titulo}</Text>
+        <TracoNeon />
         {botao && <Botao label={botao.label} icon={botao.icon} onPress={botao.onPress} style={{ marginBottom: 10 }} />}
         {children}
       </>
@@ -59,10 +61,26 @@ export function CabecalhoTela({
   );
 }
 
+/** Traço em degradê azul → ciano, assinatura visual sob os títulos de tela. */
+export function TracoNeon({ largura = 56 }: { largura?: number }) {
+  return (
+    <LinearGradient
+      colors={[colors.primary, colors.neon]}
+      start={{ x: 0, y: 0 }}
+      end={{ x: 1, y: 0 }}
+      style={{ width: largura, height: 3, borderRadius: 2, marginBottom: 14 }}
+    />
+  );
+}
+
 export function Titulo({ children, acao }: { children: React.ReactNode; acao?: { label: string; onPress: () => void } }) {
   return (
     <View style={s.tituloRow}>
-      <Text style={s.titulo}>{children}</Text>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
+        {/* "□" neon, como os botões do controle */}
+        <View style={s.tituloMarca} />
+        <Text style={s.titulo}>{children}</Text>
+      </View>
       {acao && (
         <Pressable onPress={acao.onPress} hitSlop={10}>
           <Text style={s.tituloAcao}>{acao.label}</Text>
@@ -307,7 +325,8 @@ export const s = StyleSheet.create({
     marginTop: space.xl,
     marginBottom: space.md,
   },
-  titulo: { color: colors.text, fontSize: 17, fontWeight: '700', letterSpacing: 0.2 },
+  titulo: { color: colors.text, fontSize: 17, fontWeight: '800', letterSpacing: 0.3, flexShrink: 1 },
+  tituloMarca: { width: 10, height: 10, borderRadius: 2, borderWidth: 2, borderColor: colors.neon, transform: [{ rotate: '45deg' }] },
   tituloAcao: { color: colors.primary, fontSize: 14, fontWeight: '600' },
   botao: {
     flexDirection: 'row',

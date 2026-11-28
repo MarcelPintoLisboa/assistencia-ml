@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
-import { LinearGradient } from 'expo-linear-gradient';
+import { ArteGamer } from '../../components/ArteGamer';
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -106,21 +106,9 @@ export default function Painel() {
     <ScrollView style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={{ paddingBottom: 32 }}>
       {/* Hero com a imagem da marca */}
       <View style={[st.hero, { paddingTop: insets.top + 16 }, desktop && st.heroDesktop]}>
-        <Image source={require('../../../assets/marca.png')} style={StyleSheet.absoluteFill} contentFit="cover" />
-        <LinearGradient
-          colors={['rgba(5,11,26,0.35)', 'rgba(5,11,26,0.75)', colors.bg]}
-          style={StyleSheet.absoluteFill}
-        />
+        <ArteGamer />
         <View style={st.heroTopo}>
-          {loja.logo ? (
-            <View style={[st.logo, { backgroundColor: '#fff', padding: 2, overflow: 'hidden' }]}>
-              <Image source={{ uri: loja.logo }} style={{ width: '100%', height: '100%' }} contentFit="contain" />
-            </View>
-          ) : (
-            <View style={st.logo}>
-              <Ionicons name="build" size={18} color={colors.bg} />
-            </View>
-          )}
+          <Image source={require('../../../assets/logo.png')} style={st.logo} contentFit="cover" accessibilityLabel="Logo" />
           <View style={{ flex: 1 }}>
             <Text style={st.marca} numberOfLines={1}>{(loja.nome || 'Assistência ML').toUpperCase()}</Text>
             <Text style={st.nicho}>DRONES & VIDEO GAMES</Text>
@@ -276,7 +264,7 @@ const st = StyleSheet.create({
   heroDesktop: { paddingHorizontal: 28, paddingBottom: 28 },
   hero: { paddingHorizontal: 20, paddingBottom: 24, overflow: 'hidden' },
   heroTopo: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 28 },
-  logo: { width: 32, height: 32, borderRadius: 10, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
+  logo: { width: 44, height: 44, borderRadius: 22, borderWidth: 1.5, borderColor: colors.neon },
   marca: { color: colors.text, fontWeight: '800', letterSpacing: 2, fontSize: 14 },
   nicho: { color: colors.primary, fontWeight: '700', letterSpacing: 1.5, fontSize: 10, marginTop: 1 },
   btnContato: {
