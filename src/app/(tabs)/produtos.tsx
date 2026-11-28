@@ -11,7 +11,7 @@ import { useDados } from '../../lib/store';
 import type { CategoriaProduto } from '../../lib/types';
 import { colors, radius } from '../../theme';
 
-type Filtro = 'todos' | 'baixo' | CategoriaProduto;
+type Filtro = 'todos' | 'baixo' | '3d' | CategoriaProduto;
 
 export default function Produtos() {
   const insets = useSafeAreaInsets();
@@ -29,7 +29,7 @@ export default function Produtos() {
   const lista = useMemo(() => {
     const q = busca.trim().toLowerCase();
     return produtos
-      .filter((p) => (filtro === 'todos' ? true : filtro === 'baixo' ? p.estoque <= p.estoqueMinimo : p.categoria === filtro))
+      .filter((p) => (filtro === 'todos' ? true : filtro === 'baixo' ? p.estoque <= p.estoqueMinimo : filtro === '3d' ? !!p.produto3d : p.categoria === filtro))
       .filter((p) => condicao === 'todas' || (condicao === 'usado' ? p.usado : !p.usado))
       .filter((p) => !q || `${p.nome} ${p.marca} ${p.modelo ?? ''} ${p.sku}`.toLowerCase().includes(q))
       .sort((a, b) => a.nome.localeCompare(b.nome));
@@ -39,9 +39,15 @@ export default function Produtos() {
     <View style={{ flex: 1, paddingTop: desktop ? 24 : insets.top + 12 }}>
       <View style={g.conteudo}>
         <CabecalhoTela titulo="Produtos" botao={{ label: 'Novo produto', icon: 'add', onPress: () => router.push('/produtos/editar') }} />
-        <Text style={{ color: baixos ? colors.warning : colors.textSec, marginBottom: 10 }}>
-          {produtos.length} produto(s){baixos ? ` · ${baixos} com estoque baixo` : ''}
-        </Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 10, gap: 10 }}>
+          <Text style={{ color: baixos ? colors.warning : colors.textSec, flex: 1 }}>
+            {produtos.length} produto(s){baixos ? ` · ${baixos} com estoque baixo` : ''}
+          </Text>
+          <Pressable onPress={() => router.push('/produtos/indicadores')} hitSlop={8} style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+            <Ionicons name="bar-chart-outline" size={16} color={colors.primary} />
+            <Text style={{ color: colors.primary, fontWeight: '600' }}>Indicadores</Text>
+          </Pressable>
+        </View>
         <Busca value={busca} onChangeText={setBusca} placeholder="Buscar produto, marca ou SKU" />
       </View>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={[{ paddingTop: 12 }, g.conteudo]}>
@@ -49,6 +55,7 @@ export default function Produtos() {
           opcoes={[
             { value: 'todos', label: 'Todos' },
             { value: 'baixo', label: 'Estoque baixo', color: colors.warning },
+            { value: '3d', label: 'Produtos 3D', color: colors.blue },
             ...(Object.keys(CATEGORIA) as CategoriaProduto[]).map((c) => ({ value: c as Filtro, label: CATEGORIA[c].label })),
           ]}
           valor={filtro}
@@ -94,6 +101,7 @@ export default function Produtos() {
                 <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}>
                   <Badge label={p.estoque <= 0 ? 'Sem estoque' : `${p.estoque} un.`} color={p.estoque <= 0 ? colors.critical : baixo ? colors.warning : colors.primary} icon={baixo ? 'alert-circle' : 'cube-outline'} />
                   {p.usado ? <Badge label="Usado" color={colors.seriesOut} icon="refresh-outline" /> : <Badge label="Novo" color={colors.good} icon="sparkles-outline" />}
+                  {p.produto3d && <Badge label="3D" color={colors.blue} icon="cube" />}
                   {ehAdmin && <Text style={{ color: colors.textSec, fontSize: 12 }}>Custo {fmtMoeda(p.custo)} · margem {margem}%</Text>}
                 </View>
               </View>

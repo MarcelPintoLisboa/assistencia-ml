@@ -3,12 +3,20 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { forwardRef, type ComponentRef } from 'react';
 import { Image, StyleSheet, Text, View } from 'react-native';
 import { MODELOS_CONSOLE } from '../lib/fichas';
-import { CATEGORIA, fmtMoeda } from '../lib/format';
+import { linkWhatsapp } from '../lib/contato';
+import { CATEGORIA } from '../lib/format';
 import type { DadosLoja, Produto } from '../lib/types';
 import { colors } from '../theme';
 
 /** Proporção do story do Instagram (1080 × 1920). O layout é desenhado numa grade de 360 × 640 unidades. */
 export const STORY = { w: 360, h: 640 };
+
+/** Celular do story: o do produto ou, se vazio, o telefone da loja. */
+export const celularDoStory = (p: Produto, loja: DadosLoja) => p.celular?.trim() || loja.telefone?.trim() || '';
+
+/** Link wa.me do story, com mensagem citando o produto. */
+export const linkDoStory = (p: Produto, loja: DadosLoja) =>
+  linkWhatsapp(celularDoStory(p, loja), `Olá! Vi no Instagram e tenho interesse: ${p.nome}${p.usado ? ' (usado)' : ''}.`);
 
 /** "Marca · Modelo" — sem modelo próprio, usa o console marcado na ficha de entrada. */
 export function marcaModelo(p: Produto) {
@@ -21,14 +29,15 @@ export function marcaModelo(p: Produto) {
 }
 
 /**
- * Arte do story: foto, nome, marca/modelo, condição e preço, com o logo e o contato da loja.
- * Não mostra estoque nem custo. `u` = pixels por unidade da grade (largura real / 360).
+ * Arte do story: foto, nome, marca/modelo e condição, com o logo, o WhatsApp e o contato da loja.
+ * Não mostra preço, estoque nem custo. `u` = pixels por unidade da grade (largura real / 360).
  */
 export const StoryProduto = forwardRef<ComponentRef<typeof View>, { p: Produto; loja: DadosLoja; u: number }>(function StoryProduto({ p, loja, u }, ref) {
   const usado = p.usado;
   const cond = usado ? colors.seriesOut : colors.good;
   const sub = marcaModelo(p);
   const insta = loja.instagram?.trim();
+  const celular = celularDoStory(p, loja);
 
   return (
     <View ref={ref} collapsable={false} style={{ width: STORY.w * u, height: STORY.h * u, overflow: 'hidden' }}>
@@ -75,6 +84,12 @@ export const StoryProduto = forwardRef<ComponentRef<typeof View>, { p: Produto; 
           <View style={{ position: 'absolute', top: 12 * u, left: 12 * u, backgroundColor: cond, borderRadius: 99, paddingHorizontal: 14 * u, paddingVertical: 6 * u }}>
             <Text style={{ color: '#fff', fontWeight: '900', fontSize: 14 * u, letterSpacing: 1 * u }}>{usado ? 'USADO' : 'NOVO'}</Text>
           </View>
+          {p.produto3d && (
+            <View style={{ position: 'absolute', top: 12 * u, right: 12 * u, flexDirection: 'row', alignItems: 'center', gap: 4 * u, backgroundColor: colors.blue, borderRadius: 99, paddingHorizontal: 12 * u, paddingVertical: 6 * u }}>
+              <Ionicons name="cube" size={13 * u} color="#fff" />
+              <Text style={{ color: '#fff', fontWeight: '900', fontSize: 14 * u, letterSpacing: 1 * u }}>3D</Text>
+            </View>
+          )}
         </View>
 
         {/* nome, marca/modelo */}
@@ -96,25 +111,24 @@ export const StoryProduto = forwardRef<ComponentRef<typeof View>, { p: Produto; 
           </View>
         </View>
 
-        {/* preço */}
+        {/* chamada para o WhatsApp (sem preço) */}
         <View style={{ marginTop: 'auto', alignItems: 'center' }}>
-          <View style={{ backgroundColor: colors.primary, borderRadius: 18 * u, paddingHorizontal: 22 * u, paddingVertical: 8 * u }}>
-            <Text style={{ color: colors.bg, fontSize: p.preco > 0 ? 34 * u : 24 * u, fontWeight: '900' }}>
-              {p.preco > 0 ? fmtMoeda(p.preco) : 'Consulte o valor'}
-            </Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 * u, backgroundColor: '#25D366', borderRadius: 18 * u, paddingHorizontal: 20 * u, paddingVertical: 9 * u }}>
+            <Ionicons name="logo-whatsapp" size={24 * u} color="#fff" />
+            <Text style={{ color: '#fff', fontSize: 20 * u, fontWeight: '900' }}>Chame no WhatsApp</Text>
           </View>
+          {!!celular && (
+            <Text style={{ color: colors.text, fontSize: 18 * u, fontWeight: '800', marginTop: 8 * u }} numberOfLines={1}>
+              {celular}
+            </Text>
+          )}
         </View>
 
         {/* contato */}
-        <View style={{ marginTop: 22 * u, alignItems: 'center', gap: 4 * u }}>
+        <View style={{ marginTop: 18 * u, alignItems: 'center', gap: 4 * u }}>
           {!!insta && (
             <Text style={{ color: colors.text, fontSize: 14 * u, fontWeight: '800' }} numberOfLines={1}>
               {insta.startsWith('@') ? insta : `@${insta}`}
-            </Text>
-          )}
-          {!!loja.telefone && (
-            <Text style={{ color: colors.textSec, fontSize: 12 * u }} numberOfLines={1}>
-              WhatsApp {loja.telefone}
             </Text>
           )}
           {!!loja.endereco && (

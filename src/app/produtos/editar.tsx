@@ -5,6 +5,7 @@ import { Alert, KeyboardAvoidingView, Platform, ScrollView, Switch, Text, View }
 import { FichaEntradaForm, limparFicha } from '../../components/FichaEntradaForm';
 import { Botao, Campo, Card, Chips, Rotulo } from '../../components/ui';
 import { CATEGORIA, fmtMoeda, parseMoeda } from '../../lib/format';
+import { numeroWhatsapp } from '../../lib/contato';
 import { escolherImagem } from '../../lib/imagens';
 import { useDados } from '../../lib/store';
 import type { CategoriaProduto, FichaEntrada } from '../../lib/types';
@@ -14,7 +15,7 @@ const valorTxt = (n: number | undefined) => (n ? fmtMoeda(n).replace('R$ ', '') 
 
 export default function EditarProduto() {
   const { id } = useLocalSearchParams<{ id?: string }>();
-  const { produtos, salvarProduto, removerProduto, ehAdmin } = useDados();
+  const { produtos, salvarProduto, removerProduto, ehAdmin, loja } = useDados();
   const p = id ? produtos.find((x) => x.id === id) : undefined;
 
   const [nome, setNome] = useState(p?.nome ?? '');
@@ -29,9 +30,11 @@ export default function EditarProduto() {
   const [condicao, setCondicao] = useState<'novo' | 'usado' | undefined>(p ? (p.usado ? 'usado' : 'novo') : undefined);
   const usado = condicao === 'usado';
   const [ativo, setAtivo] = useState(p?.ativo ?? true);
+  const [produto3d, setProduto3d] = useState(p?.produto3d ?? false);
   const [ficha, setFicha] = useState<FichaEntrada>(p?.ficha ?? {});
   const [modelo, setModelo] = useState(p?.modelo ?? '');
   const [foto, setFoto] = useState<string | null>(p?.foto ?? null);
+  const [celular, setCelular] = useState(p?.celular ?? '');
 
   const pegarFoto = async () => {
     try {
@@ -62,10 +65,16 @@ export default function EditarProduto() {
     // foto e modelo: só envia quando há valor ou quando estão sendo apagados
     const fotoFinal = foto ?? (p?.foto ? null : undefined);
     const modeloFinal = modelo.trim() || (p?.modelo ? '' : undefined);
+    if (celular.trim() && !numeroWhatsapp(celular)) {
+      Alert.alert('Atenção', 'Celular inválido. Use DDD + número, ex.: (81) 98888-7777.');
+      return null;
+    }
+    const celularFinal = celular.trim() || (p?.celular ? '' : undefined);
     const salvo = await salvarProduto({
       ...(fichaFinal !== undefined ? { ficha: fichaFinal } : {}),
       ...(fotoFinal !== undefined ? { foto: fotoFinal } : {}),
       ...(modeloFinal !== undefined ? { modelo: modeloFinal } : {}),
+      ...(celularFinal !== undefined ? { celular: celularFinal } : {}),
       id: p?.id,
       nome: nome.trim(),
       categoria,
@@ -77,6 +86,8 @@ export default function EditarProduto() {
       estoqueMinimo: Math.max(0, parseInt(minimo, 10) || 0),
       usado,
       ativo,
+      // só envia quando marcado ou quando já existia (coluna nova)
+      ...(produto3d || p?.produto3d !== undefined ? { produto3d } : {}),
     });
     return salvo.id;
   };
@@ -162,6 +173,13 @@ export default function EditarProduto() {
             </View>
           </View>
           <Campo label="SKU / código" value={sku} onChangeText={setSku} autoCapitalize="characters" />
+          <Campo
+            label="Celular para contato (WhatsApp)"
+            value={celular}
+            onChangeText={setCelular}
+            keyboardType="phone-pad"
+            placeholder={loja.telefone ? `Vazio = ${loja.telefone} (da loja)` : '(00) 00000-0000'}
+          />
           <View style={{ flexDirection: 'row', gap: 10 }}>
             {podeVerCusto && (
               <View style={{ flex: 1 }}>
@@ -185,6 +203,7 @@ export default function EditarProduto() {
               <Campo label="Avisar abaixo de" value={minimo} onChangeText={setMinimo} keyboardType="number-pad" />
             </View>
           </View>
+          {toggle('Produto 3D (impressão 3D)', produto3d, setProduto3d)}
           {toggle('Disponível para venda', ativo, setAtivo)}
         </Card>
         <FichaEntradaForm ficha={ficha} onChange={setFicha} abertaInicial={!!p?.ficha} />

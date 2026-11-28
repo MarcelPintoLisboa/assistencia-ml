@@ -79,9 +79,9 @@ function pagina(loja: DadosLoja, corTitulo: string, titulo: string, subtitulo: s
   body { font-family: Helvetica, Arial, sans-serif; font-size: 10.5pt; color: #111; margin: 0; position: relative; }
   .wm { position: fixed; top: 32%; left: 10%; width: 80%; opacity: 0.08; z-index: -1; }
   .head { display: flex; align-items: center; gap: 14px; margin-bottom: 10px; }
-  .logo { height: 70px; max-width: 200px; object-fit: contain; }
-  .logoTxt { font-size: 28pt; font-weight: 900; font-style: italic; border: 3px solid #111; border-radius: 10px; padding: 2px 12px; }
-  .slogan { font-size: 7pt; letter-spacing: 0.5px; margin-top: 2px; text-align: center; }
+  .logo { height: 110px; max-width: 320px; object-fit: contain; display: block; }
+  .logoTxt { font-size: 38pt; font-weight: 900; font-style: italic; border: 3px solid #111; border-radius: 12px; padding: 4px 16px; }
+  .slogan { font-size: 8pt; letter-spacing: 0.5px; margin-top: 3px; text-align: center; }
   .tit { flex: 1; text-align: right; }
   .tit h1 { margin: 0; font-size: 20pt; color: ${corTitulo}; font-weight: 900; }
   .tit .sub { font-size: 9pt; }

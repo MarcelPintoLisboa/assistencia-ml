@@ -132,6 +132,10 @@ export interface Produto {
   modelo?: string;
   /** Foto do produto (data URI) — opcional */
   foto?: string | null;
+  /** Celular/WhatsApp para contato no story. Vazio = telefone da loja */
+  celular?: string;
+  /** Produto 3D (impressão 3D) */
+  produto3d?: boolean;
 }
 
 /** Campos da "Ficha técnica de entrada" em papel. Nenhum é obrigatório. */

@@ -3,7 +3,8 @@ import * as Sharing from 'expo-sharing';
 import { useRef, useState, type ComponentRef } from 'react';
 import { Alert, PixelRatio, Platform, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { captureRef } from 'react-native-view-shot';
-import { STORY, StoryProduto } from '../../components/StoryProduto';
+import * as Clipboard from 'expo-clipboard';
+import { linkDoStory, STORY, StoryProduto } from '../../components/StoryProduto';
 import { Botao, Vazio } from '../../components/ui';
 import { useDados } from '../../lib/store';
 import { colors } from '../../theme';
@@ -27,10 +28,27 @@ export default function StoryDoProduto() {
   // prévia reduzida para caber na tela
   const escala = Math.min((Math.min(width, 520) - 32) / larguraReal, (height * 0.66) / alturaReal);
 
+  const link = linkDoStory(p, loja);
+  const avisar = (titulo: string, msg: string) => (web ? globalThis.alert?.(`${titulo}\n\n${msg}`) : Alert.alert(titulo, msg));
+
+  /** Copia o link wa.me para colar no adesivo "Link" do story. */
+  const copiarLink = async (mostrarAviso = true) => {
+    if (!link) return false;
+    try {
+      await Clipboard.setStringAsync(link);
+      if (mostrarAviso) avisar('Link copiado', 'No story, toque em adesivos → "Link" e cole.');
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
   const gerar = async () => {
     if (!alvo.current) return;
     setGerando(true);
     try {
+      // já deixa o link do WhatsApp copiado para o adesivo do story
+      await copiarLink(false);
       const nomeArq = `story-${p.nome.toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}.png`;
       if (web) {
         // navegador / desktop: baixa o PNG
@@ -83,8 +101,25 @@ export default function StoryDoProduto() {
         <Text style={{ color: colors.textSec, fontSize: 12, marginTop: 10, textAlign: 'center', lineHeight: 18 }}>
           {web
             ? 'A imagem (1080 × 1920) é salva no computador. Envie para o celular e publique no story pelo Instagram.'
-            : 'Escolha o Instagram na lista e depois "Stories". Estoque e custo não aparecem na arte.'}
+            : 'Escolha o Instagram na lista e depois "Stories". Preço, estoque e custo não aparecem na arte.'}
         </Text>
+
+        {link ? (
+          <View style={{ marginTop: 16, padding: 12, borderRadius: 12, borderWidth: 1, borderColor: '#25D366', backgroundColor: '#25D36614', gap: 8 }}>
+            <Text style={{ color: colors.text, fontWeight: '700' }}>Link do WhatsApp para o story</Text>
+            <Text style={{ color: colors.textSec, fontSize: 12, lineHeight: 18 }}>
+              Ao publicar, o link já fica copiado. No Instagram, toque no ícone de adesivos → <Text style={{ fontWeight: '700' }}>Link</Text> → cole. Quem tocar no adesivo abre uma conversa com você já citando o produto.
+            </Text>
+            <Text style={{ color: colors.primary, fontSize: 12 }} numberOfLines={1} selectable>
+              {link.split('?')[0]}
+            </Text>
+            <Botao label="Copiar link do WhatsApp" variante="secundario" icon="logo-whatsapp" onPress={() => copiarLink()} />
+          </View>
+        ) : (
+          <Text style={{ color: colors.warning, fontSize: 12, marginTop: 10, textAlign: 'center' }}>
+            Sem celular para contato: informe no cadastro do produto ou o telefone da loja em Empresa e documentos.
+          </Text>
+        )}
         {!p.foto && (
           <Text style={{ color: colors.warning, fontSize: 12, marginTop: 8, textAlign: 'center' }}>
             Produto sem foto — adicione uma no cadastro para a arte ficar completa.

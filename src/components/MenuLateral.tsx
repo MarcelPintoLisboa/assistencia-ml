@@ -37,6 +37,7 @@ export function MenuLateral() {
     { rotulo: 'Ordens de serviço', icone: 'construct-outline', href: '/ordens', ativoEm: ['/ordens', '/ordem'], badge: prontas },
     { rotulo: 'Vendas', icone: 'cart-outline', href: '/vendas', ativoEm: ['/vendas', '/venda'] },
     { rotulo: 'Produtos', icone: 'cube-outline', href: '/produtos', ativoEm: ['/produtos'] },
+    { rotulo: 'Indicadores de produtos', icone: 'bar-chart-outline', href: '/produtos/indicadores', ativoEm: ['/produtos/indicadores'] },
     { rotulo: 'Agenda', icone: 'calendar-outline', href: '/agenda', ativoEm: ['/agenda', '/agendamento'], badge: agendaHoje },
     { rotulo: 'Clientes', icone: 'people-outline', href: '/clientes', ativoEm: ['/clientes', '/cliente'] },
   ];
@@ -52,7 +53,10 @@ export function MenuLateral() {
       ]
     : [];
 
-  const ativo = (i: Item) => i.ativoEm.some((p) => (p === '/' ? caminho === '/' : caminho.startsWith(p)));
+  // vale o prefixo mais longo: em /produtos/indicadores só "Indicadores de produtos" fica marcado
+  const casa = (p: string) => (p === '/' ? caminho === '/' : caminho.startsWith(p));
+  const maisLongo = Math.max(0, ...[...principais, ...gestao].flatMap((i) => i.ativoEm.filter(casa).map((p) => p.length)));
+  const ativo = (i: Item) => i.ativoEm.some((p) => casa(p) && p.length === maisLongo);
 
   // Atalhos de teclado do desktop
   useEffect(() => {

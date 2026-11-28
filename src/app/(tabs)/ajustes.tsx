@@ -79,6 +79,7 @@ export default function Ajustes() {
       <Titulo>Gestão</Titulo>
       <Card style={{ paddingVertical: 4 }}>
         <ItemMenu icon="people-outline" titulo="Clientes" desc={`${clientes.length} cadastrados`} onPress={() => router.push('/clientes')} />
+        <ItemMenu icon="bar-chart-outline" titulo="Indicadores de produtos" desc="Estoque, vendas e filtros por categoria, condição, marca…" onPress={() => router.push('/produtos/indicadores')} borda />
         {ehAdmin && (
           <>
             <ItemMenu icon="stats-chart-outline" titulo="Indicadores de vendas" desc="Faturamento, lucro e mais vendidos" onPress={() => router.push('/admin')} borda />

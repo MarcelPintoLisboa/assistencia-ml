@@ -143,6 +143,7 @@ function Carregamento() {
           <Stack.Screen name="venda/[id]" options={{ title: 'Venda' }} />
           <Stack.Screen name="produtos/editar" options={{ title: 'Produto', presentation: 'modal' }} />
           <Stack.Screen name="produtos/story" options={{ title: 'Story do Instagram' }} />
+          <Stack.Screen name="produtos/indicadores" options={{ title: 'Indicadores de produtos' }} />
           <Stack.Screen name="admin" options={{ title: 'Painel do administrador' }} />
           <Stack.Screen name="etiqueta/[id]" options={{ title: 'Etiqueta' }} />
           <Stack.Screen name="etiquetas/index" options={{ title: 'Modelos de etiqueta' }} />

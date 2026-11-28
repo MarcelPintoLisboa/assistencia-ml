@@ -73,6 +73,8 @@ const produtoDb = (p: Produto): Linha => ({
   ...(p.ficha !== undefined ? { ficha: p.ficha } : {}),
   ...(p.modelo !== undefined ? { modelo: p.modelo } : {}),
   ...(p.foto !== undefined ? { foto: p.foto } : {}),
+  ...(p.celular !== undefined ? { celular: p.celular } : {}),
+  ...(p.produto3d !== undefined ? { produto_3d: !!p.produto3d } : {}),
 });
 const produtoApp = (r: Linha): Produto => ({
   id: r.id as string, nome: r.nome as string, categoria: r.categoria as Produto['categoria'], marca: r.marca as string,
@@ -82,6 +84,8 @@ const produtoApp = (r: Linha): Produto => ({
   ficha: r.ficha === undefined ? undefined : ((r.ficha as Produto['ficha']) ?? null),
   modelo: r.modelo === undefined ? undefined : ((r.modelo as string) ?? ''),
   foto: r.foto === undefined ? undefined : ((r.foto as string) ?? null),
+  celular: r.celular === undefined ? undefined : ((r.celular as string) ?? ''),
+  produto3d: r.produto_3d === undefined ? undefined : !!r.produto_3d,
 });
 
 const vendaDb = (v: Venda): Linha => ({
@@ -146,7 +150,7 @@ async function lerTabela(tabela: string, ordem: string, asc = false): Promise<Li
 
 // Colunas novas que podem ainda não existir (script 20261128_fichas.sql não rodado).
 // Se o banco reclamar de uma delas, grava o resto sem ela; o dado fica só no aparelho até rodar o script.
-const COLUNAS_NOVAS = ['ficha', 'foto', 'modelo'];
+const COLUNAS_NOVAS = ['ficha', 'foto', 'modelo', 'celular', 'produto_3d'];
 const colunasAusentes = new Map<string, Set<string>>();
 const colunaAusente = (e: { code?: string; message?: string }) => {
   const m = e.code === 'PGRST204' ? /'(\w+)' column/.exec(e.message ?? '') : null;
