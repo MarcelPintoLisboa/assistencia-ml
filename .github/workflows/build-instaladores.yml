@@ -1,18 +1,26 @@
-name: Gerar instaladores (APK e Windows)
+name: Gerar versão
 
-# Gera o APK (Android) e o instalador do Windows (desktop). O IPA do iPhone sai por build-ios.yml, separado
-# para a fila de Macs do GitHub não segurar nem derrubar estes dois.
-# Roda manualmente (aba Actions > "Run workflow") ou ao criar uma tag v* (ex.: v1.0.0).
-# Com tag, os instaladores também vão para uma Release do GitHub, só depois de tudo conferido.
-# Não renomeie nem recrie este arquivo: o número da execução é o versionCode do APK e precisa sempre aumentar.
+# Único workflow do projeto. A cada push na main:
+#   1. verifica o projeto (tipos, lint, pacote do app e projeto nativo);
+#   2. se expo.version (app.json) ainda não foi publicada, aplica os scripts do banco, gera APK, Windows e IPA,
+#      confere os arquivos, cria a tag v<versão> e publica a Release. Senão, para no passo 1.
+# Manual (Actions > "Run workflow"): gera os instaladores mesmo que a versão já exista (ficam em Artifacts).
+# Não renomeie este arquivo: o número da execução é o versionCode do APK e precisa sempre aumentar.
 on:
-  workflow_dispatch:
   push:
-    tags: ['v*']
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      ios_export_method:
+        description: 'Tipo de IPA assinado (só se houver certificados iOS nos Secrets)'
+        type: choice
+        options: [ad-hoc, app-store, development]
+        default: ad-hoc
 
 permissions:
   contents: read
 
+# uma versão de cada vez, sem cancelar no meio
 concurrency:
   group: build-${{ github.ref }}
   cancel-in-progress: false
@@ -23,10 +31,107 @@ env:
 
 jobs:
   verificar:
-    uses: ./.github/workflows/verificar.yml
+    name: Verificar projeto
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      nova: ${{ steps.versao.outputs.nova }}
+      gerar: ${{ steps.versao.outputs.gerar }}
+      v: ${{ steps.versao.outputs.v }}
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Decidir se é uma versão nova
+        id: versao
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V=$(jq -r .expo.version app.json)
+          [[ "$V" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::expo.version inválida em app.json: $V"; exit 1; }
+          # só "não encontrada" conta como versão nova; outro erro (rede, permissão) interrompe
+          LISTA=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 200 --exclude-drafts --json tagName --jq '.[].tagName')
+          NOVA=sim; grep -qxF "v$V" <<<"$LISTA" && NOVA=nao
+          GERAR=$NOVA; [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] && GERAR=sim
+          [ "$GITHUB_REF" = refs/heads/main ] || NOVA=nao
+          { echo "v=$V"; echo "nova=$NOVA"; echo "gerar=$GERAR"; } >> "$GITHUB_OUTPUT"
+          echo "Versão $V — nova: $NOVA, gerar instaladores: $GERAR" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Tipos (TypeScript)
+        run: npx tsc --noEmit
+
+      - name: Lint
+        run: npx eslint src
+
+      - name: Montar o pacote do app (Android, iOS e web)
+        run: npx expo export --platform all --output-dir "$RUNNER_TEMP/pacote"
+
+      - name: Gerar os projetos nativos
+        run: npx expo prebuild --no-install
+
+      - name: Conferir a assinatura e a versão do APK no projeto nativo
+        run: |
+          grep -q 'ANDROID_KEYSTORE_PATH' android/app/build.gradle && grep -q 'ANDROID_VERSION_CODE' android/app/build.gradle \
+            || { echo "::error::plugins/withReleaseSigning.js não encontrou onde encaixar a assinatura (o modelo do Expo mudou?)."; exit 1; }
+
+  # Aplica no Supabase os scripts de supabase/migrations que faltam, em ordem.
+  # Precisa do secret SUPABASE_DB_URL (ver docs/BUILD.md). Sem ele, só avisa e não faz nada.
+  banco:
+    name: Atualizar banco de dados
+    needs: verificar
+    if: needs.verificar.outputs.nova == 'sim'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+      PGOPTIONS: -c client_min_messages=warning
+    steps:
+      - uses: actions/checkout@v6
+      - name: Aplicar
+        run: |
+          set -euo pipefail
+          if [ -z "$DB_URL" ]; then
+            echo "::warning::Secret SUPABASE_DB_URL não configurado: nenhum script foi aplicado. Veja docs/BUILD.md."
+            exit 0
+          fi
+          command -v psql >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client; }
+          # O repositório é público: o resultado das consultas (e-mails) não pode ir para o log (-o /dev/null)
+          sql() { psql "$DB_URL" -X -q -v ON_ERROR_STOP=1 "$@"; }
+
+          if [ "$(sql -Atc "select to_regclass('public.assistencia_migracoes') is null")" = "t" ]; then
+            # primeira vez: registra os scripts que já tinham sido aplicados à mão
+            sql --single-transaction -o /dev/null <<'SQL'
+          create table public.assistencia_migracoes (arquivo text primary key, aplicado_em timestamptz not null default now());
+          alter table public.assistencia_migracoes enable row level security;
+          revoke all on public.assistencia_migracoes from anon, authenticated;
+          insert into public.assistencia_migracoes (arquivo) values
+            ('20261124_equipe_e_permissoes.sql'), ('20261128_fichas.sql'), ('20261223_tipos_de_produto.sql');
+          SQL
+          fi
+
+          for f in supabase/migrations/*.sql; do
+            nome=$(basename "$f")
+            [[ "$nome" =~ ^[0-9a-z_]+\.sql$ ]] || { echo "::error::Nome de script inválido: $nome"; exit 1; }
+            if [ "$(sql -Atc "select count(*) from public.assistencia_migracoes where arquivo = '$nome'")" = "1" ]; then
+              echo "já aplicado: $nome"
+              continue
+            fi
+            echo "aplicando:   $nome"
+            # script e registro na mesma transação: ou entra tudo, ou nada
+            sql --single-transaction -o /dev/null -f "$f" -c "insert into public.assistencia_migracoes (arquivo) values ('$nome')"
+          done
+          echo "Banco atualizado."
 
   android:
     name: Android (APK)
+    needs: verificar
+    if: needs.verificar.outputs.gerar == 'sim'
     runs-on: ubuntu-24.04 # fixo: o "latest" muda de sistema sem aviso
     timeout-minutes: 60
     env:
@@ -44,9 +149,9 @@ jobs:
           distribution: temurin
           java-version: 17
 
-      # gravado na main por cache-android.yml; sem ele, só demora mais
+      # bibliotecas já baixadas e compiladas em uma versão anterior; sem ele, só demora mais
       - name: Usar cache do Gradle
-        uses: actions/cache/restore@v5
+        uses: actions/cache@v5
         with:
           path: |
             ~/.gradle/caches
@@ -82,7 +187,9 @@ jobs:
         run: |
           chmod +x gradlew
           # arm64 e armv7 cobrem os celulares e tablets Android; x86_64 é só para emulador
-          ./gradlew assembleRelease --no-daemon --build-cache -PreactNativeArchitectures=arm64-v8a,armeabi-v7a
+          compilar() { ./gradlew assembleRelease --no-daemon --build-cache -PreactNativeArchitectures=arm64-v8a,armeabi-v7a; }
+          # falha de rede ao baixar bibliotecas: tenta mais uma vez, aproveitando o que já foi feito
+          compilar || { echo "::warning::Compilação falhou; tentando de novo."; sleep 30; compilar; }
 
       - name: Renomear APK
         run: |
@@ -117,6 +224,8 @@ jobs:
 
   desktop:
     name: Windows (instalador .exe)
+    needs: verificar
+    if: needs.verificar.outputs.gerar == 'sim'
     runs-on: windows-2025
     timeout-minutes: 40
     steps:
@@ -176,10 +285,199 @@ jobs:
           compression-level: 0 # já são arquivos compactados
           retention-days: 30
 
+  ios:
+    name: iPhone (IPA)
+    needs: verificar
+    if: needs.verificar.outputs.gerar == 'sim'
+    # os Macs do GitHub às vezes ficam sem vaga: não derruba a versão, e há uma segunda tentativa abaixo
+    continue-on-error: true
+    outputs:
+      ok: ${{ steps.fim.outputs.ok }}
+    runs-on: macos-26 # Expo SDK 58 pede Xcode 26.4 ou mais novo
+    timeout-minutes: 90
+    env: &ios_env
+      P12_B64: ${{ secrets.IOS_P12_BASE64 }}
+      P12_PASSWORD: ${{ secrets.IOS_P12_PASSWORD }}
+      PROFILE_B64: ${{ secrets.IOS_PROVISION_PROFILE_BASE64 }}
+      TEAM_ID: ${{ secrets.IOS_TEAM_ID }}
+      EXPORT_METHOD: ${{ inputs.ios_export_method || 'ad-hoc' }}
+    steps: &ios_passos
+      - uses: actions/checkout@v6
+
+      - name: Escolher o Xcode 26 mais novo
+        run: |
+          sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)"
+          xcodebuild -version
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Instalar dependências
+        run: npm ci
+
+      - name: Versão do app
+        id: versao
+        run: echo "v=$(node -p "require('./app.json').expo.version")" >> "$GITHUB_OUTPUT"
+
+      - name: Gerar projeto nativo (expo prebuild)
+        run: npx expo prebuild --platform ios --no-install
+        env:
+          CI: 1
+
+      - name: Instalar Pods
+        working-directory: ios
+        run: pod install || { sleep 30; pod install --repo-update; }
+
+      - name: Localizar workspace e scheme
+        id: proj
+        working-directory: ios
+        run: |
+          WS=$(ls -d *.xcworkspace | head -1)
+          SCHEME="${WS%.xcworkspace}"
+          echo "workspace=$WS" >> "$GITHUB_OUTPUT"
+          echo "scheme=$SCHEME" >> "$GITHUB_OUTPUT"
+          echo "Workspace: $WS | Scheme: $SCHEME"
+
+      # ---------- Caminho 1: IPA ASSINADO (quando os secrets iOS existem) ----------
+      - name: Instalar certificado e perfil de provisionamento
+        if: env.P12_B64 != '' && env.PROFILE_B64 != '' && env.TEAM_ID != ''
+        id: assinatura
+        run: |
+          KEYCHAIN="$RUNNER_TEMP/build.keychain-db"
+          KC_PASS="$(openssl rand -base64 24)"
+          echo "$P12_B64" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          echo "$PROFILE_B64" | base64 --decode > "$RUNNER_TEMP/profile.mobileprovision"
+
+          security create-keychain -p "$KC_PASS" "$KEYCHAIN"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN"
+          security unlock-keychain -p "$KC_PASS" "$KEYCHAIN"
+          security import "$RUNNER_TEMP/cert.p12" -P "$P12_PASSWORD" -A -t cert -f pkcs12 -k "$KEYCHAIN"
+          security set-key-partition-list -S apple-tool:,apple: -k "$KC_PASS" "$KEYCHAIN" >/dev/null
+          security list-keychains -d user -s "$KEYCHAIN" $(security list-keychains -d user | tr -d '"')
+
+          security cms -D -i "$RUNNER_TEMP/profile.mobileprovision" > "$RUNNER_TEMP/profile.plist"
+          UUID=$(/usr/libexec/PlistBuddy -c 'Print UUID' "$RUNNER_TEMP/profile.plist")
+          mkdir -p "$HOME/Library/MobileDevice/Provisioning Profiles"
+          cp "$RUNNER_TEMP/profile.mobileprovision" "$HOME/Library/MobileDevice/Provisioning Profiles/$UUID.mobileprovision"
+          # Xcode 16+ também procura aqui
+          mkdir -p "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"
+          cp "$RUNNER_TEMP/profile.mobileprovision" "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles/$UUID.mobileprovision"
+
+          IDENTITY=$(security find-identity -v -p codesigning "$KEYCHAIN" | head -1 | sed -E 's/.*"(.*)".*/\1/')
+          BUNDLE_ID=$(node -p "require('./app.json').expo.ios.bundleIdentifier")
+          echo "uuid=$UUID" >> "$GITHUB_OUTPUT"
+          echo "identity=$IDENTITY" >> "$GITHUB_OUTPUT"
+          echo "bundle=$BUNDLE_ID" >> "$GITHUB_OUTPUT"
+          echo "Perfil: $UUID | Identidade: $IDENTITY"
+
+      - name: Aplicar assinatura manual só no alvo do app
+        if: steps.assinatura.outcome == 'success'
+        working-directory: ios
+        env:
+          UUID: ${{ steps.assinatura.outputs.uuid }}
+          IDENTITY: ${{ steps.assinatura.outputs.identity }}
+          BUNDLE_ID: ${{ steps.assinatura.outputs.bundle }}
+        run: |
+          PBX=$(ls -d *.xcodeproj | head -1)/project.pbxproj
+          # Remove configurações automáticas e injeta as manuais nas configs do app (Debug/Release)
+          sed -i '' -e '/CODE_SIGN_STYLE = /d' -e '/DEVELOPMENT_TEAM = /d' -e '/PROVISIONING_PROFILE_SPECIFIER = /d' -e '/"CODE_SIGN_IDENTITY\[sdk=iphoneos\*\]" = /d' "$PBX"
+          sed -i '' "s|PRODUCT_BUNDLE_IDENTIFIER = $BUNDLE_ID;|PRODUCT_BUNDLE_IDENTIFIER = $BUNDLE_ID; CODE_SIGN_STYLE = Manual; DEVELOPMENT_TEAM = $TEAM_ID; PROVISIONING_PROFILE_SPECIFIER = \"$UUID\"; \"CODE_SIGN_IDENTITY[sdk=iphoneos*]\" = \"$IDENTITY\";|g" "$PBX"
+          grep -c "PROVISIONING_PROFILE_SPECIFIER" "$PBX"
+
+      - name: Arquivar e exportar IPA assinado
+        if: steps.assinatura.outcome == 'success'
+        working-directory: ios
+        env:
+          UUID: ${{ steps.assinatura.outputs.uuid }}
+          BUNDLE_ID: ${{ steps.assinatura.outputs.bundle }}
+        run: |
+          xcodebuild -workspace "${{ steps.proj.outputs.workspace }}" \
+            -scheme "${{ steps.proj.outputs.scheme }}" \
+            -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/app.xcarchive" archive
+
+          cat > "$RUNNER_TEMP/ExportOptions.plist" <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>${EXPORT_METHOD}</string>
+            <key>teamID</key><string>${TEAM_ID}</string>
+            <key>signingStyle</key><string>manual</string>
+            <key>provisioningProfiles</key><dict><key>${BUNDLE_ID}</key><string>${UUID}</string></dict>
+            <key>compileBitcode</key><false/>
+          </dict></plist>
+          EOF
+
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/app.xcarchive" \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" \
+            -exportPath "$RUNNER_TEMP/export"
+          mkdir -p ../dist
+          cp "$RUNNER_TEMP"/export/*.ipa "../dist/assistencia-ml-${{ steps.versao.outputs.v }}-${EXPORT_METHOD}.ipa"
+
+      # ---------- Caminho 2: IPA SEM ASSINATURA (sem secrets iOS) ----------
+      - name: Compilar IPA sem assinatura
+        if: steps.assinatura.outcome != 'success'
+        working-directory: ios
+        run: |
+          xcodebuild -workspace "${{ steps.proj.outputs.workspace }}" \
+            -scheme "${{ steps.proj.outputs.scheme }}" \
+            -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/app.xcarchive" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            archive
+          APP=$(ls -d "$RUNNER_TEMP"/app.xcarchive/Products/Applications/*.app | head -1)
+          mkdir -p "$RUNNER_TEMP/ipa/Payload" ../dist
+          cp -R "$APP" "$RUNNER_TEMP/ipa/Payload/"
+          (cd "$RUNNER_TEMP/ipa" && zip -qry "$GITHUB_WORKSPACE/dist/assistencia-ml-${{ steps.versao.outputs.v }}-unsigned.ipa" Payload)
+          echo "::warning::IPA gerado SEM assinatura. Para instalar no iPhone é preciso assinar (ex.: Sideloadly/AltStore) ou configurar os secrets IOS_* para gerar um IPA assinado."
+
+      - name: Limpar keychain
+        if: always() && steps.assinatura.outcome == 'success'
+        run: security delete-keychain "$RUNNER_TEMP/build.keychain-db" || true
+
+      - name: Conferir o IPA
+        env:
+          V: ${{ steps.versao.outputs.v }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/conferir"
+          unzip -q dist/*.ipa -d "$RUNNER_TEMP/conferir"
+          APP=$(ls -d "$RUNNER_TEMP"/conferir/Payload/*.app)
+          VERSAO=$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$APP/Info.plist")
+          [ "$VERSAO" = "$V" ] || { echo "::error::O IPA saiu na versão $VERSAO, esperado $V."; exit 1; }
+          [ -s "$APP/main.jsbundle" ] || { echo "::error::IPA sem o código do app (abriria e fecharia)."; exit 1; }
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ios-ipa
+          path: dist/*.ipa
+          if-no-files-found: error
+          compression-level: 0 # já são arquivos compactados
+          retention-days: 30
+          overwrite: true
+
+      - name: Marcar como pronto
+        id: fim
+        run: echo "ok=sim" >> "$GITHUB_OUTPUT"
+
+  ios-segunda-tentativa:
+    name: iPhone (IPA), 2ª tentativa
+    needs: [verificar, ios]
+    if: ${{ !cancelled() && needs.verificar.outputs.gerar == 'sim' && needs.ios.outputs.ok != 'sim' }}
+    continue-on-error: true
+    runs-on: macos-26
+    timeout-minutes: 90
+    outputs:
+      ok: ${{ steps.fim.outputs.ok }}
+    env: *ios_env
+    steps: *ios_passos
+
+  # Não espera o iPhone: sai assim que o APK e o Windows estão prontos e conferidos.
   release:
     name: Publicar Release
-    if: startsWith(github.ref, 'refs/tags/v')
-    needs: [verificar, android, desktop]
+    needs: [verificar, banco, android, desktop]
+    if: needs.verificar.outputs.nova == 'sim'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -187,18 +485,47 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
-      TAG: ${{ github.ref_name }}
+      V: ${{ needs.verificar.outputs.v }}
     steps:
       - uses: actions/download-artifact@v8
         with:
+          name: android-apk
           path: dist
-          merge-multiple: true
+      - uses: actions/download-artifact@v8
+        with:
+          name: windows-instalador
+          path: dist
       - name: Publicar com os dois instaladores
         run: |
-          V="${TAG#v}"
           ARQUIVOS=("dist/assistencia-ml-$V.apk" "dist/assistencia-ml-$V-windows.exe")
           ls -l "${ARQUIVOS[@]}"
           # criada como rascunho e publicada só com os arquivos completos (repetir a execução não duplica)
-          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --verify-tag --draft --generate-notes --title "$TAG"
-          gh release upload "$TAG" "${ARQUIVOS[@]}" --clobber
-          gh release edit "$TAG" --draft=false --latest
+          gh release view "v$V" >/dev/null 2>&1 || gh release create "v$V" --target "$GITHUB_SHA" --draft --generate-notes --title "v$V"
+          gh release upload "v$V" "${ARQUIVOS[@]}" --clobber
+          gh release edit "v$V" --draft=false --latest
+
+  release-ios:
+    name: Anexar IPA à Release
+    needs: [verificar, release, ios, ios-segunda-tentativa]
+    if: ${{ !cancelled() && needs.release.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      V: ${{ needs.verificar.outputs.v }}
+      PRONTO: ${{ needs.ios.outputs.ok == 'sim' || needs.ios-segunda-tentativa.outputs.ok == 'sim' }}
+    steps:
+      - name: Avisar se o IPA não saiu
+        if: env.PRONTO != 'true'
+        run: echo "::warning::O IPA não foi gerado nas duas tentativas. O APK e o Windows estão publicados. Para tentar de novo, rode o workflow manualmente (o IPA fica em Artifacts)."
+      - uses: actions/download-artifact@v8
+        if: env.PRONTO == 'true'
+        with:
+          name: ios-ipa
+          path: dist
+      - name: Anexar
+        if: env.PRONTO == 'true'
+        run: gh release upload "v$V" dist/*.ipa --clobber

@@ -1,23 +1,15 @@
-# Gerar instaladores (APK, Windows e IPA) pelo GitHub Actions
+# Gerar uma versão (APK, Windows e IPA) pelo GitHub Actions
 
-| Workflow | O que faz |
-|---|---|
-| `build-instaladores.yml` | Gera o APK e o instalador do Windows, confere os dois e publica a Release |
-| `build-ios.yml` | Gera o IPA e anexa à Release. É separado: se os Macs do GitHub estiverem sem vaga, o APK e o Windows saem do mesmo jeito |
-| `verificar.yml` | Tipos, lint, número da versão, pacote do app e projeto nativo. Roda a cada push na `main` e em toda versão: se falhar, nada é publicado |
-| `repetir-falhas.yml` | Falha passageira (sem Mac disponível, rede): repete sozinho só o que falhou, até 3 tentativas |
-| `cache-android.yml` | Quando as bibliotecas mudam, prepara o cache que acelera o APK das próximas versões |
+Um único workflow faz tudo: `.github/workflows/build-instaladores.yml` (**Gerar versão**).
 
 ## Como rodar
 
-- **Por versão:** aumente `expo.version` no `app.json`, faça o commit e envie a tag com o **mesmo número**:
-  ```bash
-  git tag v1.0.0 && git push --atomic origin main v1.0.0
-  ```
-  A Release só aparece quando o APK e o instalador do Windows estão prontos e conferidos. O IPA entra depois.
-- **Manual:** GitHub → aba **Actions** → escolha o workflow → **Run workflow**. Os arquivos ficam em **Artifacts** no fim da execução.
+- **Versão nova:** aumente `expo.version` no `app.json` e envie para a `main`. **Não crie a tag**: o workflow cria.
+  Ele verifica o projeto, aplica os scripts do banco, gera o APK e o Windows, confere os arquivos e publica a Release. O IPA é anexado depois.
+- **Push sem mudar a versão:** só verifica o projeto (tipos, lint, pacote do app e projeto nativo). Nada é publicado.
+- **Manual:** GitHub → aba **Actions** → *Gerar versão* → **Run workflow**. Os arquivos ficam em **Artifacts**.
 
-Se o iOS falhar, **não cancele** nada: ele é repetido sozinho e não atrapalha os outros instaladores.
+Se os Macs do GitHub estiverem sem vaga, o APK e o Windows saem do mesmo jeito e o iPhone tem uma segunda tentativa automática: **não cancele** a execução. Para outra falha passageira, abra a execução e use **Re-run failed jobs**.
 
 Funciona **sem configurar nada**:
 
@@ -63,7 +55,7 @@ No portal developer.apple.com:
 | `IOS_PROVISION_PROFILE_BASE64` | arquivo `.mobileprovision` em base64 |
 | `IOS_TEAM_ID` | Team ID (10 caracteres, em Membership) |
 
-Ao rodar *Gerar instalador do iPhone (IPA)* manualmente, escolha o tipo de IPA (`ad-hoc`, `app-store` ou `development`) — deve
+Ao rodar manualmente, escolha o tipo de IPA (`ad-hoc`, `app-store` ou `development`) — deve
 corresponder ao tipo do provisioning profile.
 
 ## Versão
@@ -83,7 +75,7 @@ O `versionCode` é o número da execução de `build-instaladores.yml` (por isso
 
 ## Versão desktop (Windows)
 
-A pasta `desktop/` empacota a versão web do app com o [Electron](https://www.electronjs.org/) e gera um instalador `.exe`. O workflow `build-instaladores.yml` gera o APK e o `.exe` (job **Windows (instalador .exe)**). Com uma tag `v*`, o instalador também vai para a Release como `assistencia-ml-<versão>-windows.exe`.
+A pasta `desktop/` empacota a versão web do app com o [Electron](https://www.electronjs.org/) e gera um instalador `.exe`. O mesmo workflow gera o APK, o IPA e o `.exe` (job **Windows (instalador .exe)**). Em uma versão nova, o instalador também vai para a Release como `assistencia-ml-<versão>-windows.exe`.
 
 - Usa o mesmo login e os mesmos dados na nuvem que o celular.
 - Com a janela larga (900 px ou mais), o app usa o **layout desktop**: menu lateral fixo (com Administração e Configurações), listas em grade, Painel em duas colunas, Nova venda no formato de caixa (produtos à esquerda, carrinho à direita) e efeito de hover. Com a janela estreita, volta ao layout do celular.
@@ -105,13 +97,13 @@ Se o app fechar sozinho ao abrir pelo terminal do VS Code, remova a variável `E
 
 ## Banco de dados: aplicar os scripts automaticamente
 
-O workflow **Atualizar banco de dados** aplica no Supabase os scripts de `supabase/migrations/` que ainda faltam, a cada push na `main` que mexe neles. O que já foi aplicado fica registrado na tabela `assistencia_migracoes`. Para mudar algo já aplicado, crie um script novo em vez de editar o antigo.
+Ao gerar uma versão nova, a etapa **Atualizar banco de dados** aplica no Supabase os scripts de `supabase/migrations/` que ainda faltam. Se um script falhar, a versão não é publicada. O que já foi aplicado fica registrado na tabela `assistencia_migracoes`. Para mudar algo já aplicado, crie um script novo em vez de editar o antigo.
 
 Configuração (uma vez só):
 
 1. No Supabase, clique em **Connect** (no topo do projeto) e copie a URI de **Session pooler**. A conexão direta não funciona no GitHub.
 2. Troque `[YOUR-PASSWORD]` pela senha do banco (em **Database → Settings** dá para redefinir). Se a senha tiver símbolos como `@` ou `#`, use uma só com letras e números.
 3. No GitHub: **Settings → Secrets and variables → Actions → New repository secret**, nome `SUPABASE_DB_URL`, valor = a URI.
-4. Em **Actions → Atualizar banco de dados**, clique em **Run workflow**.
+4. Pronto: os scripts pendentes entram na próxima versão nova.
 
-Essa URI dá acesso total ao banco: guarde só no secret, nunca em um arquivo do projeto. Sem o secret, o workflow só mostra um aviso.
+Essa URI dá acesso total ao banco: guarde só no secret, nunca em um arquivo do projeto. Sem o secret, a etapa só mostra um aviso.
