@@ -7,6 +7,7 @@ import {
 } from './empresaAtiva';
 import { supabase } from './supabase';
 import type { Empresa, EmpresaDaConta, Membro } from './types';
+import { tr } from './idioma';
 
 /** Administrador geral: libera os acessos de todas as empresas. */
 export const ADMIN_PRINCIPAL = 'mapl11@hotmail.com';
@@ -122,7 +123,7 @@ export function ContaProvider({ children }: { children: React.ReactNode }) {
     await recarregarConta();
     if (empresaAtiva() === id) return;
     definirDestino('/');
-    Alert.alert('Empresa indisponível', 'Você não tem mais acesso a essa empresa.');
+    Alert.alert(tr('Empresa indisponível'), tr('Você não tem mais acesso a essa empresa.'));
   }, [userId, donoAtual, recarregarConta]);
 
   useEffect(() => {
@@ -147,7 +148,7 @@ export function ContaProvider({ children }: { children: React.ReactNode }) {
       definirSenha: async (nova) => {
         const { error } = await supabase.auth.updateUser({ password: nova });
         if (error) {
-          if (/different from the old/i.test(error.message)) throw new Error('A nova senha precisa ser diferente da senha atual.');
+          if (/different from the old/i.test(error.message)) throw new Error(tr('A nova senha precisa ser diferente da senha atual.'));
           throw error;
         }
         if (resto.equipeDisponivel) {

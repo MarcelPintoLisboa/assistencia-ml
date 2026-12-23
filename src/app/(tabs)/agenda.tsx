@@ -1,14 +1,15 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { FlatList, Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AgendamentoItem } from '../../components/Itens';
 import { Botao, Fab, toque, Vazio } from '../../components/ui';
 import { DIAS_SEMANA, inicioDoDia, MESES_LONGOS, mesmoDia } from '../../lib/format';
 import { useDeitado, useDesktop } from '../../lib/desktop';
 import { useDados } from '../../lib/store';
-import { colors, radius } from '../../theme';
+import { colors, criarEstilos, radius } from '../../theme';
+import { tr } from '../../lib/idioma';
 
 export default function Agenda() {
   const insets = useSafeAreaInsets();
@@ -53,7 +54,7 @@ export default function Agenda() {
   const topo = (
       <View style={{ paddingHorizontal: m }}>
         <View style={st.topo}>
-          <Text style={st.h1}>Agenda</Text>
+          <Text style={st.h1}>{tr('Agenda')}</Text>
           <Pressable
             onPress={() => {
               const h = inicioDoDia(new Date());
@@ -64,7 +65,7 @@ export default function Agenda() {
             }}
             style={st.hoje}
           >
-            <Text style={{ color: colors.primary, fontWeight: '700' }}>Hoje</Text>
+            <Text style={{ color: colors.primary, fontWeight: '700' }}>{tr('Hoje')}</Text>
           </Pressable>
         </View>
         <View style={st.mesRow}>
@@ -72,7 +73,7 @@ export default function Agenda() {
             <Ionicons name="chevron-back" size={22} color={colors.primary} />
           </Pressable>
           <Text style={st.mes}>
-            {MESES_LONGOS[semana[3].getMonth()]} {semana[3].getFullYear()}
+            {tr(MESES_LONGOS[semana[3].getMonth()])} {semana[3].getFullYear()}
           </Text>
           <Pressable onPress={() => mudarSemana(1)} hitSlop={12}>
             <Ionicons name="chevron-forward" size={22} color={colors.primary} />
@@ -91,7 +92,7 @@ export default function Agenda() {
                 }}
                 style={[st.dia, ativo && st.diaAtivo, !ativo && ehHoje && { borderColor: colors.primary }]}
               >
-                <Text style={[st.diaSem, ativo && { color: colors.bg }]}>{DIAS_SEMANA[d.getDay()]}</Text>
+                <Text style={[st.diaSem, ativo && { color: colors.bg }]}>{tr(DIAS_SEMANA[d.getDay()])}</Text>
                 <Text style={[st.diaN, ativo && { color: colors.bg }]}>{d.getDate()}</Text>
                 <View style={[st.ponto, { backgroundColor: temNoDia(d) ? (ativo ? colors.bg : colors.primary) : 'transparent' }]} />
               </Pressable>
@@ -102,7 +103,7 @@ export default function Agenda() {
           <View style={st.alerta}>
             <Ionicons name="alert-circle" size={18} color={colors.critical} />
             <Text style={{ color: colors.text, flex: 1, fontSize: 13 }}>
-              {pendentesAntigos} compromisso(s) de dias anteriores ainda não concluídos.
+              {pendentesAntigos}{tr(' compromisso(s) de dias anteriores ainda não concluídos.')}
             </Text>
           </View>
         )}
@@ -121,7 +122,7 @@ export default function Agenda() {
           {deitado && <View style={{ marginHorizontal: -m, marginBottom: 12 }}>{topo}</View>}
           {entregasDoDia.length > 0 && (
             <View style={{ marginBottom: 8 }}>
-              <Text style={st.secao}>Previsões de entrega</Text>
+              <Text style={st.secao}>{tr('Previsões de entrega')}</Text>
               {entregasDoDia.map((o) => (
                 <Pressable
                   key={o.id}
@@ -130,12 +131,12 @@ export default function Agenda() {
                 >
                   <Ionicons name="cube-outline" size={18} color={colors.warning} />
                   <Text style={{ color: colors.text, flex: 1 }} numberOfLines={1}>
-                    OS #{o.numero} · {o.marca} {o.modelo} — {cliente(o.clienteId)?.nome}
+                    {tr('OS #')}{o.numero} · {o.marca} {o.modelo} — {cliente(o.clienteId)?.nome}
                   </Text>
                   <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
                 </Pressable>
               ))}
-              {doDia.length > 0 && <Text style={[st.secao, { marginTop: 12 }]}>Compromissos</Text>}
+              {doDia.length > 0 && <Text style={[st.secao, { marginTop: 12 }]}>{tr('Compromissos')}</Text>}
             </View>
           )}
           </>
@@ -145,9 +146,9 @@ export default function Agenda() {
         )}
         ListEmptyComponent={
           entregasDoDia.length ? undefined : (
-            <Vazio icon="calendar-clear-outline" texto="Nada agendado para este dia.">
+            <Vazio icon="calendar-clear-outline" texto={tr('Nada agendado para este dia.')}>
               <Botao
-                label="Novo agendamento"
+                label={tr('Novo agendamento')}
                 icon="add"
                 onPress={() => {
                   const d = new Date(dia);
@@ -160,7 +161,7 @@ export default function Agenda() {
         }
       />
       <Fab
-        label="Agendar (F6)"
+        label={tr('Agendar (F6)')}
         onPress={() => {
           const d = new Date(dia);
           const agora = new Date();
@@ -172,7 +173,7 @@ export default function Agenda() {
   );
 }
 
-const st = StyleSheet.create({
+const st = criarEstilos(() => ({
   topo: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   h1: { color: colors.text, fontSize: 26, fontWeight: '800' },
   hoje: { borderWidth: 1, borderColor: colors.primary, borderRadius: radius.pill, paddingHorizontal: 14, paddingVertical: 6 },
@@ -215,4 +216,4 @@ const st = StyleSheet.create({
     borderColor: colors.warning + '55',
     marginBottom: 8,
   },
-});
+}));

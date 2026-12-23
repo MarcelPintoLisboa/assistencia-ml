@@ -9,6 +9,7 @@ import { escolherImagem } from '../lib/imagens';
 import { useDados } from '../lib/store';
 import type { DadosLoja } from '../lib/types';
 import { colors, radius } from '../theme';
+import { tr } from '../lib/idioma';
 
 export default function Loja() {
   const { loja, salvarLoja, ehAdmin } = useDados();
@@ -17,7 +18,7 @@ export default function Loja() {
     return (
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 12 }}>
         <Ionicons name="lock-closed" size={40} color={colors.textSec} />
-        <Text style={{ color: colors.textSec, textAlign: 'center' }}>Somente o administrador pode alterar os dados da empresa.</Text>
+        <Text style={{ color: colors.textSec, textAlign: 'center' }}>{tr('Somente o administrador pode alterar os dados da empresa.')}</Text>
       </View>
     );
   }
@@ -28,19 +29,19 @@ export default function Loja() {
       const img = await escolherImagem(500, true);
       if (img) set('logo', img);
     } catch {
-      Alert.alert('Ops', 'Não foi possível abrir a galeria.');
+      Alert.alert(tr('Ops'), tr('Não foi possível abrir a galeria.'));
     }
   };
 
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <Stack.Screen options={{ title: 'Empresa e documentos' }} />
+      <Stack.Screen options={{ title: tr('Empresa e documentos') }} />
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
         <Text style={{ color: colors.textSec, lineHeight: 20 }}>
-          O nome, o slogan e o logo aparecem no topo do menu e do painel para todos os usuários desta empresa. Também aparecem em todos os documentos (orçamento, fichas de entrada, saída e envio, ordem de venda), no relatório de indicadores e nas etiquetas que não têm logo próprio.
+          {tr('O nome, o slogan e o logo aparecem no topo do menu e do painel para todos os usuários desta empresa. Também aparecem em todos os documentos (orçamento, fichas de entrada, saída e envio, ordem de venda), no relatório de indicadores e nas etiquetas que não têm logo próprio.')}
         </Text>
 
-        <Titulo>Logo da empresa</Titulo>
+        <Titulo>{tr('Logo da empresa')}</Titulo>
         <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
           <Pressable
             onPress={pegarLogo}
@@ -54,11 +55,11 @@ export default function Loja() {
           </Pressable>
           <View style={{ flex: 1, gap: 8 }}>
             <Pressable onPress={pegarLogo} hitSlop={6}>
-              <Text style={{ color: colors.primary, fontWeight: '700' }}>{l.logo ? 'Trocar logo' : 'Escolher logo'}</Text>
+              <Text style={{ color: colors.primary, fontWeight: '700' }}>{l.logo ? tr('Trocar logo') : tr('Escolher logo')}</Text>
             </Pressable>
             {l.logo && (
               <Pressable onPress={() => set('logo', null)} hitSlop={6}>
-                <Text style={{ color: colors.critical, fontWeight: '700' }}>Remover</Text>
+                <Text style={{ color: colors.critical, fontWeight: '700' }}>{tr('Remover')}</Text>
               </Pressable>
             )}
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
@@ -68,36 +69,36 @@ export default function Loja() {
                 trackColor={{ true: colors.primaryDim, false: colors.border }}
                 thumbColor={l.marcaDagua ? colors.primary : colors.textMuted}
               />
-              <Text style={{ color: colors.textSec, fontSize: 13, flex: 1 }}>Marca d’água no fundo</Text>
+              <Text style={{ color: colors.textSec, fontSize: 13, flex: 1 }}>{tr('Marca d’água no fundo')}</Text>
             </View>
           </View>
         </Card>
 
-        <Titulo>Cabeçalho</Titulo>
+        <Titulo>{tr('Cabeçalho')}</Titulo>
         <Card>
-          <Campo label="Nome da empresa" value={l.nome} onChangeText={(t) => set('nome', t)} />
-          <Campo label="Slogan ou ramo (aparece embaixo do nome)" placeholder="Ex.: Drones & Video Games" maxLength={60} value={l.slogan} onChangeText={(t) => set('slogan', t)} />
-          <Campo label="Endereço" value={l.endereco} onChangeText={(t) => set('endereco', t)} />
-          <Campo label="Telefone" value={l.telefone} onChangeText={(t) => set('telefone', t)} keyboardType="phone-pad" />
-          <Campo label="E-mail" value={l.email} onChangeText={(t) => set('email', t)} autoCapitalize="none" keyboardType="email-address" />
+          <Campo label={tr('Nome da empresa')} value={l.nome} onChangeText={(t) => set('nome', t)} />
+          <Campo label={tr('Slogan ou ramo (aparece embaixo do nome)')} placeholder={tr('Ex.: Drones & Video Games')} maxLength={60} value={l.slogan} onChangeText={(t) => set('slogan', t)} />
+          <Campo label={tr('Endereço')} value={l.endereco} onChangeText={(t) => set('endereco', t)} />
+          <Campo label={tr('Telefone')} value={l.telefone} onChangeText={(t) => set('telefone', t)} keyboardType="phone-pad" />
+          <Campo label={tr('E-mail')} value={l.email} onChangeText={(t) => set('email', t)} autoCapitalize="none" keyboardType="email-address" />
           <Campo label="Instagram" value={l.instagram} onChangeText={(t) => set('instagram', t)} autoCapitalize="none" />
-          <Campo label="CNPJ (opcional)" value={l.documento} onChangeText={(t) => set('documento', t)} keyboardType="numbers-and-punctuation" />
+          <Campo label={tr('CNPJ (opcional)')} value={l.documento} onChangeText={(t) => set('documento', t)} keyboardType="numbers-and-punctuation" />
         </Card>
 
-        <Titulo>Textos das fichas</Titulo>
+        <Titulo>{tr('Textos das fichas')}</Titulo>
         <Card>
-          <Campo label="Observações do orçamento (uma por linha)" value={l.obsOrcamento} onChangeText={(t) => set('obsOrcamento', t)} multiline style={{ minHeight: 110 }} />
-          <Campo label="Termo de venda / garantia" value={l.termoVenda} onChangeText={(t) => set('termoVenda', t)} multiline style={{ minHeight: 220 }} />
+          <Campo label={tr('Observações do orçamento (uma por linha)')} value={l.obsOrcamento} onChangeText={(t) => set('obsOrcamento', t)} multiline style={{ minHeight: 110 }} />
+          <Campo label={tr('Termo de venda / garantia')} value={l.termoVenda} onChangeText={(t) => set('termoVenda', t)} multiline style={{ minHeight: 220 }} />
           <Pressable
             onPress={() => setL((x) => ({ ...x, obsOrcamento: LOJA_PADRAO.obsOrcamento, termoVenda: LOJA_PADRAO.termoVenda }))}
             hitSlop={6}
           >
-            <Text style={{ color: colors.primary, fontWeight: '600' }}>Restaurar textos padrão</Text>
+            <Text style={{ color: colors.primary, fontWeight: '600' }}>{tr('Restaurar textos padrão')}</Text>
           </Pressable>
         </Card>
 
         <Botao
-          label="Salvar"
+          label={tr('Salvar')}
           icon="checkmark"
           onPress={async () => {
             await salvarLoja(l);

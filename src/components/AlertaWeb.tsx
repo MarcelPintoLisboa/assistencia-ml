@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Alert, type AlertButton, Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
-import { colors, radius } from '../theme';
+import { Alert, type AlertButton, Modal, Platform, Pressable, Text, View } from 'react-native';
+import { colors, criarEstilos, radius } from '../theme';
 
 // No web/desktop o Alert.alert do React Native não faz nada. Aqui ele vira um diálogo do próprio
 // app, com os mesmos botões, para todas as telas funcionarem igual ao celular.
@@ -73,7 +73,7 @@ export function AlertaWebHost() {
   );
 }
 
-const st = StyleSheet.create({
+const st = criarEstilos(() => ({
   fundo: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', alignItems: 'center', justifyContent: 'center', padding: 24 },
   caixa: {
     width: '100%', maxWidth: 420, backgroundColor: colors.card, borderRadius: radius.lg, padding: 20,
@@ -84,4 +84,4 @@ const st = StyleSheet.create({
   botoes: { flexDirection: 'row', justifyContent: 'flex-end', gap: 6, marginTop: 18 },
   botao: { paddingVertical: 10, paddingHorizontal: 14, borderRadius: radius.md },
   botaoTxt: { color: colors.primary, fontWeight: '700', fontSize: 15, textAlign: 'center' },
-});
+}));

@@ -15,6 +15,7 @@ import { LOJA_PADRAO } from './documentos';
 import { modeloPadrao } from './etiqueta';
 import { acharTipo, nomeComparavel, ordenarTipos } from './tipos';
 import type { Agendamento, AppData, Cliente, DadosLoja, ModeloEtiqueta, OrdemServico, Produto, StatusOS, TipoProduto, Venda } from './types';
+import { tr } from './idioma';
 
 // Os dados ficam na base de dados (Supabase), separados por empresa. O DataProvider é recriado a cada troca de empresa.
 // Estas chaves guardavam os dados só no aparelho (versão sem login): são oferecidos para envio à conta.
@@ -38,8 +39,8 @@ async function avisoDaOrdem(o: OrdemServico, nomeCliente: string, empresaId: str
   let quando = new Date(prev.getFullYear(), prev.getMonth(), prev.getDate(), 8, 0);
   if (quando.getTime() < Date.now() || quando > prev) quando = new Date(prev.getTime() - 60 * 60000);
   return agendarAviso(
-    `OS #${o.numero} vence hoje`,
-    `${o.tipoEquipamento} ${o.marca} ${o.modelo} de ${nomeCliente} — previsão às ${fmtHora(o.previsaoEntrega)}.`,
+    tr('OS #{0} vence hoje', o.numero),
+    tr('{0} {1} {2} de {3} — previsão às {4}.', tr(o.tipoEquipamento), o.marca, o.modelo, nomeCliente, fmtHora(o.previsaoEntrega)),
     quando,
     { ordemId: o.id, empresaId },
   );
@@ -50,8 +51,8 @@ async function avisoDoAgendamento(a: Agendamento, empresaId: string) {
   if (a.concluido) return null;
   const quando = new Date(new Date(a.data).getTime() - a.lembreteMin * 60000);
   return agendarAviso(
-    `${TIPO_AG[a.tipo].label}: ${a.titulo}`,
-    `Agendado para ${fmtHora(a.data)}.${a.notas ? ' ' + a.notas : ''}`,
+    `${tr(TIPO_AG[a.tipo].label)}: ${a.titulo}`,
+    tr('Agendado para {0}.{1}', fmtHora(a.data), a.notas ? ' ' + a.notas : ''),
     quando,
     { agendamentoId: a.id, empresaId },
   );
@@ -169,14 +170,14 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       if (!qtd && !modelosLocais.length && !lojaLocal) return;
       const limpar = () => AsyncStorage.multiRemove([CHAVE, CHAVE_MODELOS, CHAVE_LOJA]).catch(() => {});
       Alert.alert(
-        'Dados neste aparelho',
-        `Encontramos dados salvos só neste aparelho (${local?.clientes.length ?? 0} clientes, ${local?.ordens.length ?? 0} ordens, ` +
-          `${local?.vendas.length ?? 0} vendas). Deseja enviá-los para a sua conta?`,
+        tr('Dados neste aparelho'),
+        tr('Encontramos dados salvos só neste aparelho ({0} clientes, {1} ordens, ', local?.clientes.length ?? 0, local?.ordens.length ?? 0) +
+          tr('{0} vendas). Deseja enviá-los para a sua conta?', local?.vendas.length ?? 0),
         [
-          { text: 'Depois', style: 'cancel' },
-          { text: 'Apagar do aparelho', style: 'destructive', onPress: limpar },
+          { text: tr('Depois'), style: 'cancel' },
+          { text: tr('Apagar do aparelho'), style: 'destructive', onPress: limpar },
           {
-            text: 'Enviar',
+            text: tr('Enviar'),
             onPress: async () => {
               try {
                 if (local) await acompanhar(enviarTudo(local, modelosLocais));
@@ -184,9 +185,9 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
                 if (lojaLocal && user) await acompanhar(salvarLojaNaNuvem(lojaLocal, user.id));
                 await limpar();
                 await recarregar();
-                Alert.alert('Pronto', 'Os dados deste aparelho foram enviados para a sua conta.');
+                Alert.alert(tr('Pronto'), tr('Os dados deste aparelho foram enviados para a sua conta.'));
               } catch (e) {
-                Alert.alert('Não foi possível enviar', mensagemErro(e));
+                Alert.alert(tr('Não foi possível enviar'), mensagemErro(e));
               }
             },
           },
@@ -195,7 +196,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     } catch {
       // dados locais ilegíveis: ignora
     }
-  }, [recarregar, user]);
+  }, [recarregar, user?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // carrega os dados do usuário logado
   // (o DataProvider só é montado com alguém logado e começa com carregado = false)
@@ -206,7 +207,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   }, [user?.id, dono]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const falhaAoSalvar = (e: unknown) => {
-    Alert.alert('Não foi possível salvar', mensagemErro(e));
+    Alert.alert(tr('Não foi possível salvar'), mensagemErro(e));
     recarregar(); // volta a mostrar o que está de fato na base
   };
 
@@ -361,9 +362,9 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
 
   const salvarTipo: Ctx['salvarTipo'] = async (t) => {
     const nome = t.nome.trim();
-    if (!nome) throw new Error('Informe o nome do tipo.');
+    if (!nome) throw new Error(tr('Informe o nome do tipo.'));
     if (ref.current.tipos.some((x) => x.id !== t.id && nomeComparavel(x.nome) === nomeComparavel(nome))) {
-      throw new Error(`Já existe um tipo "${nome}".`);
+      throw new Error(tr('Já existe um tipo "{0}".', nome));
     }
     const final: TipoProduto = { id: t.id ?? uid(), nome, icone: t.icone };
     gravar((d) => ({ ...d, tipos: ordenarTipos([...d.tipos.filter((x) => x.id !== final.id), final]) }));
@@ -372,12 +373,12 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
 
   // Só exclui tipo sem uso: produtos (mesmo excluídos) e vendas antigas continuam apontando para ele
   const removerTipo = async (id: string) => {
-    if (!ehAdmin) throw new Error('Somente o administrador pode excluir tipos.');
+    if (!ehAdmin) throw new Error(tr('Somente o administrador pode excluir tipos.'));
     const { tipos, produtos, vendas } = ref.current;
     if (produtos.some((p) => p.categoria === id) || vendas.some((v) => v.itens.some((i) => i.categoria === id))) {
-      throw new Error('Este tipo já foi usado em produtos ou vendas. Você pode mudar o nome dele.');
+      throw new Error(tr('Este tipo já foi usado em produtos ou vendas. Você pode mudar o nome dele.'));
     }
-    if (tipos.length <= 1) throw new Error('É preciso ter pelo menos um tipo cadastrado.');
+    if (tipos.length <= 1) throw new Error(tr('É preciso ter pelo menos um tipo cadastrado.'));
     gravar((d) => ({ ...d, tipos: d.tipos.filter((t) => t.id !== id) }));
   };
 
@@ -395,7 +396,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
 
   // Exclusão lógica (somente admin): o produto some das listas e das vendas, mas continua na base
   const removerProduto = async (id: string) => {
-    if (!ehAdmin) throw new Error('Somente o administrador pode excluir produtos.');
+    if (!ehAdmin) throw new Error(tr('Somente o administrador pode excluir produtos.'));
     const agora = new Date().toISOString();
     gravar((d) => ({
       ...d,
@@ -406,7 +407,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   const registrarVenda: Ctx['registrarVenda'] = async (v) => {
     // nunca vende sem estoque
     const faltam = itensSemEstoque(v.itens, ref.current.produtos);
-    if (faltam.length) throw new Error(`Não há estoque suficiente de: ${faltam.join(', ')}.`);
+    if (faltam.length) throw new Error(tr('Não há estoque suficiente de: {0}.', faltam.join(', ')));
     const venda: Venda = { ...v, id: uid(), numero: ref.current.proximaVenda, status: 'concluida' };
     gravar((d) => ({
       ...d,

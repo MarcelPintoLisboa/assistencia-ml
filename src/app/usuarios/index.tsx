@@ -1,12 +1,13 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-native';
 import { Badge, Botao, Card, Titulo } from '../../components/ui';
 import { listarMembros, useConta } from '../../lib/conta';
 import { mensagemErro } from '../../lib/supabase';
 import type { Membro } from '../../lib/types';
-import { colors, radius } from '../../theme';
+import { colors, criarEstilos, radius } from '../../theme';
+import { tr } from '../../lib/idioma';
 
 // Usuários de uma empresa (sem parâmetro, a aberta).
 export default function Usuarios() {
@@ -33,22 +34,22 @@ export default function Usuarios() {
     return (
       <View style={st.centro}>
         <Ionicons name="lock-closed" size={40} color={colors.textSec} />
-        <Text style={st.restrito}>Somente o administrador pode gerenciar usuários.</Text>
+        <Text style={st.restrito}>{tr('Somente o administrador pode gerenciar usuários.')}</Text>
       </View>
     );
   }
 
   return (
     <>
-      <Stack.Screen options={{ title: nomeEmpresa ? `Usuários · ${nomeEmpresa}` : 'Usuários' }} />
+      <Stack.Screen options={{ title: nomeEmpresa ? tr('Usuários · {0}', nomeEmpresa) : tr('Usuários') }} />
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40 }}>
         <Botao
-          label="Adicionar usuário"
+          label={tr('Adicionar usuário')}
           icon="person-add"
           onPress={() => router.push({ pathname: '/usuarios/novo', params: { empresa: empresa ?? '', admin: lista?.length === 0 ? '1' : '' } })}
         />
 
-        <Titulo>Usuários da empresa</Titulo>
+        <Titulo>{tr('Usuários da empresa')}</Titulo>
         {!!erro && (
           <Card style={{ borderColor: colors.warning }}>
             <Text style={{ color: colors.warning, lineHeight: 20 }}>{erro}</Text>
@@ -57,7 +58,7 @@ export default function Usuarios() {
         {!erro && lista === null && <ActivityIndicator color={colors.primary} style={{ marginTop: 20 }} />}
         {!erro && lista?.length === 0 && (
           <Card>
-            <Text style={{ color: colors.textSec }}>Nenhum usuário cadastrado. Toque em “Adicionar usuário”.</Text>
+            <Text style={{ color: colors.textSec }}>{tr('Nenhum usuário cadastrado. Toque em “Adicionar usuário”.')}</Text>
           </Card>
         )}
         {lista && lista.length > 0 && (
@@ -72,8 +73,7 @@ export default function Usuarios() {
           </Card>
         )}
         <Text style={st.nota}>
-          Toque em um usuário para escolher as empresas dele, trocar a permissão, gerar nova senha ou remover o acesso. Administradores fazem tudo no app; usuários não
-          veem custos e indicadores, não excluem produtos, não cancelam vendas e não alteram a empresa.
+          {tr('Toque em um usuário para escolher as empresas dele, trocar a permissão, gerar nova senha ou remover o acesso. Administradores fazem tudo no app; usuários não veem custos e indicadores, não excluem produtos, não cancelam vendas e não alteram a empresa.')}
         </Text>
       </ScrollView>
     </>
@@ -90,25 +90,25 @@ function Linha({ m, voce }: { m: Membro; voce: boolean }) {
       <View style={{ flex: 1, gap: 4 }}>
         <Text style={{ color: colors.text, fontWeight: '700' }} numberOfLines={1}>
           {nome || email}
-          {voce ? ' (você)' : ''}
+          {voce ? tr(' (você)') : ''}
         </Text>
         {!!nome && <Text style={{ color: colors.textSec, fontSize: 12 }} numberOfLines={1}>{email}</Text>}
         <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}>
-          <Badge label={admin ? 'Administrador' : 'Usuário'} color={admin ? colors.primary : colors.textSec} />
-          {m.dono && <Badge label="Dono da empresa" color={colors.good} icon="star-outline" />}
-          {!ativo && <Badge label="Desativado" color={colors.critical} icon="close-circle-outline" />}
-          {ativo && trocarSenha && <Badge label="Senha provisória" color={colors.warning} icon="key-outline" />}
+          <Badge label={admin ? tr('Administrador') : tr('Usuário')} color={admin ? colors.primary : colors.textSec} />
+          {m.dono && <Badge label={tr('Dono da empresa')} color={colors.good} icon="star-outline" />}
+          {!ativo && <Badge label={tr('Desativado')} color={colors.critical} icon="close-circle-outline" />}
+          {ativo && trocarSenha && <Badge label={tr('Senha provisória')} color={colors.warning} icon="key-outline" />}
         </View>
       </View>
     </View>
   );
 }
 
-const st = StyleSheet.create({
+const st = criarEstilos(() => ({
   centro: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 12 },
   restrito: { color: colors.textSec, textAlign: 'center' },
   linha: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 },
   borda: { borderTopWidth: 1, borderTopColor: colors.border },
   avatar: { width: 40, height: 40, borderRadius: radius.md, backgroundColor: colors.primary + '18', alignItems: 'center', justifyContent: 'center' },
   nota: { color: colors.textMuted, fontSize: 12, marginTop: 12, lineHeight: 18 },
-});
+}));

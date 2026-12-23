@@ -7,12 +7,13 @@ import { htmlOrdemVenda } from '../../lib/documentos';
 import { fmtData, fmtDataHora, fmtMoeda, PAGAMENTO } from '../../lib/format';
 import { useDados } from '../../lib/store';
 import { colors, radius } from '../../theme';
+import { tr } from '../../lib/idioma';
 
 export default function DetalheVenda() {
   const { id, nova } = useLocalSearchParams<{ id: string; nova?: string }>();
   const { vendas, produtos, cliente, loja, cancelarVenda, ehAdmin } = useDados();
   const v = vendas.find((x) => x.id === id);
-  if (!v) return <Vazio icon="help-circle-outline" texto="Venda não encontrada." />;
+  if (!v) return <Vazio icon="help-circle-outline" texto={tr('Venda não encontrada.')} />;
 
   const c = cliente(v.clienteId);
   const usado = v.itens.some((i) => produtos.find((p) => p.id === i.produtoId)?.usado);
@@ -21,23 +22,23 @@ export default function DetalheVenda() {
 
   const cancelar = () => {
     if (!ehAdmin) {
-      const msg = 'Somente o administrador pode cancelar vendas.';
-      return Platform.OS === 'web' ? globalThis.alert?.(msg) : Alert.alert('Acesso restrito', msg);
+      const msg = tr('Somente o administrador pode cancelar vendas.');
+      return Platform.OS === 'web' ? globalThis.alert?.(msg) : Alert.alert(tr('Acesso restrito'), msg);
     }
     const fazer = () => cancelarVenda(v.id);
     if (Platform.OS === 'web') {
-      if (globalThis.confirm?.('Cancelar esta venda? Os itens voltam ao estoque.')) fazer();
+      if (globalThis.confirm?.(tr('Cancelar esta venda? Os itens voltam ao estoque.'))) fazer();
     } else {
-      Alert.alert('Cancelar venda', 'Os itens voltam ao estoque.', [
-        { text: 'Voltar', style: 'cancel' },
-        { text: 'Cancelar venda', style: 'destructive', onPress: fazer },
+      Alert.alert(tr('Cancelar venda'), tr('Os itens voltam ao estoque.'), [
+        { text: tr('Voltar'), style: 'cancel' },
+        { text: tr('Cancelar venda'), style: 'destructive', onPress: fazer },
       ]);
     }
   };
 
   return (
     <>
-      <Stack.Screen options={{ title: `Venda #${String(v.numero).padStart(4, '0')}` }} />
+      <Stack.Screen options={{ title: tr('Venda #{0}', String(v.numero).padStart(4, '0')) }} />
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40 }}>
         {nova === '1' && (
           <View
@@ -47,7 +48,7 @@ export default function DetalheVenda() {
             }}
           >
             <Ionicons name="checkmark-circle" size={22} color={colors.good} />
-            <Text style={{ color: colors.text, flex: 1 }}>Venda registrada e estoque atualizado. Gere a ordem de venda abaixo.</Text>
+            <Text style={{ color: colors.text, flex: 1 }}>{tr('Venda registrada e estoque atualizado. Gere a ordem de venda abaixo.')}</Text>
           </View>
         )}
 
@@ -55,9 +56,9 @@ export default function DetalheVenda() {
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
             <Text style={{ color: colors.textSec }}>{fmtDataHora(v.data)}</Text>
             {v.status === 'cancelada' ? (
-              <Badge label="Cancelada" color={colors.critical} icon="close-circle-outline" />
+              <Badge label={tr('Cancelada')} color={colors.critical} icon="close-circle-outline" />
             ) : (
-              <Badge label="Concluída" color={colors.good} icon="checkmark-circle-outline" />
+              <Badge label={tr('Concluída')} color={colors.good} icon="checkmark-circle-outline" />
             )}
           </View>
           {v.itens.map((i) => (
@@ -68,29 +69,29 @@ export default function DetalheVenda() {
               <Text style={{ color: colors.text, fontWeight: '700' }}>{fmtMoeda(i.qtd * i.precoUnit)}</Text>
             </View>
           ))}
-          {v.desconto > 0 && <Text style={{ color: colors.textSec, marginTop: 8, textAlign: 'right' }}>Desconto: − {fmtMoeda(v.desconto)}</Text>}
+          {v.desconto > 0 && <Text style={{ color: colors.textSec, marginTop: 8, textAlign: 'right' }}>{tr('Desconto: − ')}{fmtMoeda(v.desconto)}</Text>}
           <Text style={{ color: colors.primary, fontSize: 26, fontWeight: '900', textAlign: 'right', marginTop: 6 }}>{fmtMoeda(v.total)}</Text>
           {ehAdmin && (
             <Text style={{ color: colors.textSec, textAlign: 'right', fontSize: 12 }}>
-              Lucro bruto: {fmtMoeda(lucro)} ({v.total ? Math.round((lucro / v.total) * 100) : 0}%)
+              {tr('Lucro bruto: ')}{fmtMoeda(lucro)} ({v.total ? Math.round((lucro / v.total) * 100) : 0}%)
             </Text>
           )}
         </Card>
 
-        <Titulo>Detalhes</Titulo>
+        <Titulo>{tr('Detalhes')}</Titulo>
         <Card>
-          <Linha icon="person-outline" label="Cliente" valor={c?.nome ?? 'Consumidor'} />
-          <Linha icon="card-outline" label="Pagamento" valor={`${PAGAMENTO[v.pagamento]}${v.pagamento === 'parcelado' ? ` em ${v.parcelas}×` : ''}`} />
-          <Linha icon="shield-checkmark-outline" label="Garantia" valor={v.garantiaDias ? `${v.garantiaDias} dias (até ${fimGarantia})` : 'Conforme fabricante'} />
-          <Linha icon="document-text-outline" label="Observações" valor={v.observacoes} />
+          <Linha icon="person-outline" label={tr('Cliente')} valor={c?.nome ?? tr('Consumidor')} />
+          <Linha icon="card-outline" label={tr('Pagamento')} valor={`${tr(PAGAMENTO[v.pagamento])}${v.pagamento === 'parcelado' ? tr(' em {0}×', v.parcelas) : ''}`} />
+          <Linha icon="shield-checkmark-outline" label={tr('Garantia')} valor={v.garantiaDias ? tr('{0} dias (até {1})', v.garantiaDias, fimGarantia) : tr('Conforme fabricante')} />
+          <Linha icon="document-text-outline" label={tr('Observações')} valor={v.observacoes} />
         </Card>
 
-        <Titulo>Documento</Titulo>
+        <Titulo>{tr('Documento')}</Titulo>
         <ListaDocumentos
           docs={[
             {
-              titulo: 'Ordem de venda / Ficha de saída',
-              descricao: 'Itens, garantia e termo de venda para o cliente assinar',
+              titulo: tr('Ordem de venda / Ficha de saída'),
+              descricao: tr('Itens, garantia e termo de venda para o cliente assinar'),
               icon: 'receipt-outline',
               cor: colors.good,
               html: () => htmlOrdemVenda(v, c, loja, usado),
@@ -100,9 +101,9 @@ export default function DetalheVenda() {
         />
 
         {v.status === 'concluida' && (
-          <Botao label="Cancelar venda" variante="perigo" icon="close-circle-outline" onPress={cancelar} style={{ marginTop: 28 }} />
+          <Botao label={tr('Cancelar venda')} variante="perigo" icon="close-circle-outline" onPress={cancelar} style={{ marginTop: 28 }} />
         )}
-        <Botao label="Nova venda" variante="secundario" icon="cart-outline" onPress={() => router.replace('/venda/nova')} style={{ marginTop: 10 }} />
+        <Botao label={tr('Nova venda')} variante="secundario" icon="cart-outline" onPress={() => router.replace('/venda/nova')} style={{ marginTop: 10 }} />
       </ScrollView>
     </>
   );

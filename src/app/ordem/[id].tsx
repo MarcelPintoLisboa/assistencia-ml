@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import * as Linking from 'expo-linking';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { Alert, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { ListaDocumentos, type Doc } from '../../components/Documentos';
 import { AgendamentoItem, estaAtrasada } from '../../components/Itens';
 import { resumoFichaEnvio } from '../../lib/fichas';
@@ -10,7 +10,8 @@ import { Badge, Botao, Card, Linha, Titulo, toque, Vazio } from '../../component
 import { diasEntre, fmtData, fmtDataHora, fmtMoeda, PRIORIDADE, STATUS, STATUS_ORDEM } from '../../lib/format';
 import { useDados } from '../../lib/store';
 import type { StatusOS } from '../../lib/types';
-import { colors, radius } from '../../theme';
+import { colors, criarEstilos, radius } from '../../theme';
+import { tr, trPartes } from '../../lib/idioma';
 
 const FLUXO: StatusOS[] = ['recebido', 'diagnostico', 'aguardando_aprovacao', 'aguardando_peca', 'em_reparo', 'pronto', 'entregue'];
 
@@ -20,7 +21,7 @@ export default function DetalheOrdem() {
   const o = ordens.find((x) => x.id === id);
 
   if (!o) {
-    return <Vazio icon="help-circle-outline" texto="Ordem de serviço não encontrada." />;
+    return <Vazio icon="help-circle-outline" texto={tr('Ordem de serviço não encontrada.')} />;
   }
 
   const c = cliente(o.clienteId);
@@ -34,10 +35,10 @@ export default function DetalheOrdem() {
 
   const entregue = o.status === 'entregue';
   const docs: Doc[] = [
-    { titulo: 'Ficha técnica de entrada', descricao: 'Recebimento do aparelho (1ª via arquivo, 2ª loja)', icon: 'log-in-outline', cor: colors.primary, html: () => htmlFichaEntrada(o, c, loja), destaque: !entregue },
-    { titulo: 'Orçamento do cliente', descricao: 'Serviços, valores e assinaturas', icon: 'pricetag-outline', cor: colors.warning, html: () => htmlOrcamento(o, c, loja) },
-    { titulo: 'Ficha de envio p/ assistência', descricao: 'Checklist de defeitos para a bancada', icon: 'construct-outline', cor: colors.critical, html: () => htmlEnvioAssistencia(o, c, loja) },
-    { titulo: 'Ficha técnica de saída', descricao: 'Entrega ao cliente, garantia e termo', icon: 'log-out-outline', cor: colors.good, html: () => htmlFichaSaidaOS(o, c, loja), destaque: entregue },
+    { titulo: tr('Ficha técnica de entrada'), descricao: tr('Recebimento do aparelho (1ª via arquivo, 2ª loja)'), icon: 'log-in-outline', cor: colors.primary, html: () => htmlFichaEntrada(o, c, loja), destaque: !entregue },
+    { titulo: tr('Orçamento do cliente'), descricao: tr('Serviços, valores e assinaturas'), icon: 'pricetag-outline', cor: colors.warning, html: () => htmlOrcamento(o, c, loja) },
+    { titulo: tr('Ficha de envio p/ assistência'), descricao: tr('Checklist de defeitos para a bancada'), icon: 'construct-outline', cor: colors.critical, html: () => htmlEnvioAssistencia(o, c, loja) },
+    { titulo: tr('Ficha técnica de saída'), descricao: tr('Entrega ao cliente, garantia e termo'), icon: 'log-out-outline', cor: colors.good, html: () => htmlFichaSaidaOS(o, c, loja), destaque: entregue },
   ];
 
   const mudar = (s: StatusOS) => {
@@ -48,9 +49,9 @@ export default function DetalheOrdem() {
   const escolherStatus = () => {
     if (Platform.OS === 'web') return; // no web usa os chips abaixo
     Alert.alert(
-      'Alterar status',
+      tr('Alterar status'),
       undefined,
-      [...STATUS_ORDEM.filter((s) => s !== o.status).map((s) => ({ text: STATUS[s].label, onPress: () => mudar(s) })), { text: 'Cancelar', style: 'cancel' as const }],
+      [...STATUS_ORDEM.filter((s) => s !== o.status).map((s) => ({ text: tr(STATUS[s].label), onPress: () => mudar(s) })), { text: tr('Cancelar'), style: 'cancel' as const }],
     );
   };
 
@@ -67,12 +68,12 @@ export default function DetalheOrdem() {
       router.back();
     };
     if (Platform.OS === 'web') {
-      if (globalThis.confirm?.('Excluir esta ordem de serviço?')) fazer();
+      if (globalThis.confirm?.(tr('Excluir esta ordem de serviço?'))) fazer();
       return;
     }
-    Alert.alert('Excluir OS', 'Esta ação não pode ser desfeita.', [
-      { text: 'Cancelar', style: 'cancel' },
-      { text: 'Excluir', style: 'destructive', onPress: fazer },
+    Alert.alert(tr('Excluir OS'), tr('Esta ação não pode ser desfeita.'), [
+      { text: tr('Cancelar'), style: 'cancel' },
+      { text: tr('Excluir'), style: 'destructive', onPress: fazer },
     ]);
   };
 
@@ -80,7 +81,7 @@ export default function DetalheOrdem() {
     <>
       <Stack.Screen
         options={{
-          title: `OS #${String(o.numero).padStart(4, '0')}`,
+          title: tr('OS #{0}', String(o.numero).padStart(4, '0')),
           headerRight: () => (
             <Pressable onPress={() => router.push({ pathname: '/ordem/nova', params: { id: o.id } })} hitSlop={10}>
               <Ionicons name="create-outline" size={24} color={colors.primary} />
@@ -93,23 +94,23 @@ export default function DetalheOrdem() {
           <View style={s.nova}>
             <Ionicons name="checkmark-circle" size={22} color={colors.good} />
             <View style={{ flex: 1 }}>
-              <Text style={{ color: colors.text, fontWeight: '800' }}>Entrada registrada!</Text>
-              <Text style={{ color: colors.textSec, fontSize: 13 }}>Gere agora a ficha de entrada e a etiqueta do aparelho.</Text>
+              <Text style={{ color: colors.text, fontWeight: '800' }}>{tr('Entrada registrada!')}</Text>
+              <Text style={{ color: colors.textSec, fontSize: 13 }}>{tr('Gere agora a ficha de entrada e a etiqueta do aparelho.')}</Text>
             </View>
           </View>
         )}
         <Card style={{ borderColor: st.color + '80' }}>
           <View style={s.topo}>
             <Pressable onPress={escolherStatus}>
-              <Badge label={st.label} color={st.color} icon={st.icon} />
+              <Badge label={tr(st.label)} color={st.color} icon={st.icon} />
             </Pressable>
-            <Badge label={`Prioridade ${PRIORIDADE[o.prioridade].label.toLowerCase()}`} color={PRIORIDADE[o.prioridade].color} icon="flag" />
+            <Badge label={tr('Prioridade {0}', tr(PRIORIDADE[o.prioridade].label).toLowerCase())} color={PRIORIDADE[o.prioridade].color} icon="flag" />
           </View>
-          <Text style={s.equip}>{o.tipoEquipamento} · {o.marca} {o.modelo}</Text>
+          <Text style={s.equip}>{tr(o.tipoEquipamento)} · {o.marca} {o.modelo}</Text>
           {(o.defeitos ?? []).length > 0 && (
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
               {(o.defeitos ?? []).map((d) => (
-                <Badge key={d} label={d} color={colors.critical} icon="warning-outline" />
+                <Badge key={d} label={tr(d)} color={colors.critical} icon="warning-outline" />
               ))}
             </View>
           )}
@@ -118,7 +119,7 @@ export default function DetalheOrdem() {
             <View style={s.alerta}>
               <Ionicons name="alert-circle" size={16} color={colors.critical} />
               <Text style={{ color: colors.text, fontSize: 13 }}>
-                Prazo vencido há {diasEntre(new Date(o.previsaoEntrega!), new Date())} dia(s)
+                {tr('Prazo vencido há ')}{diasEntre(new Date(o.previsaoEntrega!), new Date())}{tr(' dia(s)')}
               </Text>
             </View>
           )}
@@ -133,7 +134,7 @@ export default function DetalheOrdem() {
           )}
 
           {proximo && (
-            <Botao label={`Avançar para "${STATUS[proximo].label}"`} icon="arrow-forward" onPress={() => mudar(proximo)} style={{ marginTop: 14 }} />
+            <Botao label={tr('Avançar para "{0}"', tr(STATUS[proximo].label))} icon="arrow-forward" onPress={() => mudar(proximo)} style={{ marginTop: 14 }} />
           )}
         </Card>
 
@@ -141,25 +142,25 @@ export default function DetalheOrdem() {
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 10 }}>
             {STATUS_ORDEM.filter((x) => x !== o.status).map((x) => (
               <Pressable key={x} onPress={() => mudar(x)} style={s.statusChip}>
-                <Text style={{ color: colors.textSec, fontSize: 12 }}>{STATUS[x].label}</Text>
+                <Text style={{ color: colors.textSec, fontSize: 12 }}>{tr(STATUS[x].label)}</Text>
               </Pressable>
             ))}
           </View>
         )}
 
-        <Titulo>Documentos e etiqueta</Titulo>
+        <Titulo>{tr('Documentos e etiqueta')}</Titulo>
         <Botao
-          label="Imprimir etiqueta do aparelho"
+          label={tr('Imprimir etiqueta do aparelho')}
           icon="pricetags-outline"
           onPress={() => router.push({ pathname: '/etiqueta/[id]', params: { id: o.id } })}
           style={{ marginBottom: 10 }}
         />
         <ListaDocumentos docs={docs} />
 
-        <Titulo>Procedimentos {o.procedimentos.length > 0 && `(${feitos}/${o.procedimentos.length})`}</Titulo>
+        <Titulo>{tr('Procedimentos ')}{o.procedimentos.length > 0 && `(${feitos}/${o.procedimentos.length})`}</Titulo>
         <Card style={{ paddingVertical: 6 }}>
           {o.procedimentos.length === 0 ? (
-            <Text style={{ color: colors.textSec, paddingVertical: 8 }}>Nenhum procedimento cadastrado. Toque em editar para adicionar.</Text>
+            <Text style={{ color: colors.textSec, paddingVertical: 8 }}>{tr('Nenhum procedimento cadastrado. Toque em editar para adicionar.')}</Text>
           ) : (
             <>
               <View style={s.progresso}>
@@ -176,7 +177,7 @@ export default function DetalheOrdem() {
                 >
                   <Ionicons name={p.feito ? 'checkmark-circle' : 'ellipse-outline'} size={24} color={p.feito ? colors.good : colors.textMuted} />
                   <Text style={[{ color: colors.text, flex: 1, fontSize: 15 }, p.feito && { color: colors.textMuted, textDecorationLine: 'line-through' }]}>
-                    {p.descricao}
+                    {tr(p.descricao)}
                   </Text>
                 </Pressable>
               ))}
@@ -184,69 +185,69 @@ export default function DetalheOrdem() {
           )}
         </Card>
 
-        <Titulo>Cliente</Titulo>
+        <Titulo>{tr('Cliente')}</Titulo>
         <Card>
           <Pressable onPress={() => c && router.push({ pathname: '/cliente/[id]', params: { id: c.id } })}>
-            <Linha icon="person-outline" label="Nome" valor={c?.nome ?? 'Cliente removido'} />
-            <Linha icon="call-outline" label="Telefone" valor={c?.telefone ?? ''} />
+            <Linha icon="person-outline" label={tr('Nome')} valor={c?.nome ?? tr('Cliente removido')} />
+            <Linha icon="call-outline" label={tr('Telefone')} valor={c?.telefone ?? ''} />
           </Pressable>
           {!!c?.telefone && (
             <View style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}>
-              <Botao label="Ligar" variante="secundario" icon="call" onPress={() => Linking.openURL(`tel:${c.telefone.replace(/\D/g, '')}`)} style={{ flex: 1 }} />
+              <Botao label={tr('Ligar')} variante="secundario" icon="call" onPress={() => Linking.openURL(`tel:${c.telefone.replace(/\D/g, '')}`)} style={{ flex: 1 }} />
               <Botao label="WhatsApp" variante="secundario" icon="logo-whatsapp" onPress={whatsapp} style={{ flex: 1 }} />
             </View>
           )}
         </Card>
 
-        <Titulo>Detalhes</Titulo>
+        <Titulo>{tr('Detalhes')}</Titulo>
         <Card>
           {resumoFichaEnvio(o.fichaEnvio).map((l) => (
-            <Linha key={l.rot} icon="clipboard-outline" label={l.rot} valor={l.val} />
+            <Linha key={l.rot} icon="clipboard-outline" label={tr(l.rot)} valor={trPartes(l.val)} />
           ))}
-          <Linha icon="barcode-outline" label="Nº série" valor={o.numeroSerie} />
-          <Linha icon="color-palette-outline" label="Cor" valor={o.cor ?? ''} />
-          <Linha icon="person-circle-outline" label="Técnico" valor={o.tecnico ?? ''} />
-          <Linha icon="bag-outline" label="Acessórios" valor={o.acessorios} />
-          <Linha icon="medkit-outline" label="Diagnóstico" valor={o.diagnostico} />
-          <Linha icon="log-in-outline" label="Entrada" valor={fmtDataHora(o.dataEntrada)} />
-          <Linha icon="time-outline" label="Previsão" valor={fmtDataHora(o.previsaoEntrega)} />
-          <Linha icon="log-out-outline" label="Saída" valor={fmtDataHora(o.dataSaida)} />
-          <Linha icon="shield-checkmark-outline" label="Garantia" valor={o.garantiaDias ? `${o.garantiaDias} dias${fimGarantia ? ` (até ${fmtData(fimGarantia.toISOString())})` : ''}` : 'Sem garantia'} />
-          <Linha icon="pricetag-outline" label="Orçamento" valor={fmtMoeda(o.valorOrcamento)} />
-          <Linha icon="cash-outline" label="Valor final" valor={o.valorFinal ? fmtMoeda(o.valorFinal) : '—'} />
+          <Linha icon="barcode-outline" label={tr('Nº série')} valor={o.numeroSerie} />
+          <Linha icon="color-palette-outline" label={tr('Cor')} valor={o.cor ?? ''} />
+          <Linha icon="person-circle-outline" label={tr('Técnico')} valor={o.tecnico ?? ''} />
+          <Linha icon="bag-outline" label={tr('Acessórios')} valor={o.acessorios} />
+          <Linha icon="medkit-outline" label={tr('Diagnóstico')} valor={o.diagnostico} />
+          <Linha icon="log-in-outline" label={tr('Entrada')} valor={fmtDataHora(o.dataEntrada)} />
+          <Linha icon="time-outline" label={tr('Previsão')} valor={fmtDataHora(o.previsaoEntrega)} />
+          <Linha icon="log-out-outline" label={tr('Saída')} valor={fmtDataHora(o.dataSaida)} />
+          <Linha icon="shield-checkmark-outline" label={tr('Garantia')} valor={o.garantiaDias ? tr('{0} dias{1}', o.garantiaDias, fimGarantia ? tr(' (até {0})', fmtData(fimGarantia.toISOString())) : '') : tr('Sem garantia')} />
+          <Linha icon="pricetag-outline" label={tr('Orçamento')} valor={fmtMoeda(o.valorOrcamento)} />
+          <Linha icon="cash-outline" label={tr('Valor final')} valor={o.valorFinal ? fmtMoeda(o.valorFinal) : '—'} />
         </Card>
 
-        <Titulo acao={{ label: '+ Agendar', onPress: () => router.push({ pathname: '/agendamento/novo', params: { ordemId: o.id } }) }}>
-          Agendamentos
+        <Titulo acao={{ label: tr('+ Agendar'), onPress: () => router.push({ pathname: '/agendamento/novo', params: { ordemId: o.id } }) }}>
+          {tr('Agendamentos')}
         </Titulo>
         {ags.length === 0 ? (
           <Card>
-            <Text style={{ color: colors.textSec }}>Agende entrega, retirada ou retorno desta OS para receber lembretes.</Text>
+            <Text style={{ color: colors.textSec }}>{tr('Agende entrega, retirada ou retorno desta OS para receber lembretes.')}</Text>
           </Card>
         ) : (
           ags.map((a) => <AgendamentoItem key={a.id} a={a} cliente={c} onToggle={() => alternarAgendamento(a.id)} mostrarData />)
         )}
 
-        <Titulo>Histórico</Titulo>
+        <Titulo>{tr('Histórico')}</Titulo>
         <Card>
           {[...o.historico].reverse().map((h, i) => (
             <View key={i} style={s.hist}>
               <View style={[s.histPonto, { backgroundColor: STATUS[h.status].color }]} />
               <View style={{ flex: 1 }}>
-                <Text style={{ color: colors.text, fontWeight: '600' }}>{h.nota || STATUS[h.status].label}</Text>
+                <Text style={{ color: colors.text, fontWeight: '600' }}>{tr(h.nota || STATUS[h.status].label)}</Text>
                 <Text style={{ color: colors.textMuted, fontSize: 12 }}>{fmtDataHora(h.data)}</Text>
               </View>
             </View>
           ))}
         </Card>
 
-        <Botao label="Excluir ordem de serviço" variante="perigo" icon="trash-outline" onPress={excluir} style={{ marginTop: 28 }} />
+        <Botao label={tr('Excluir ordem de serviço')} variante="perigo" icon="trash-outline" onPress={excluir} style={{ marginTop: 28 }} />
       </ScrollView>
     </>
   );
 }
 
-const s = StyleSheet.create({
+const s = criarEstilos(() => ({
   topo: { flexDirection: 'row', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' },
   equip: { color: colors.text, fontSize: 20, fontWeight: '800', marginTop: 12 },
   defeito: { color: colors.textSec, fontSize: 14, marginTop: 4, lineHeight: 20 },
@@ -278,4 +279,4 @@ const s = StyleSheet.create({
     borderColor: colors.good + '66',
   },
   histPonto: { width: 10, height: 10, borderRadius: 5, marginTop: 5 },
-});
+}));

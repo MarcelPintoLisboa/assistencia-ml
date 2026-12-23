@@ -7,6 +7,7 @@ import { LEMBRETES, TIPO_AG } from '../../lib/format';
 import { useDados } from '../../lib/store';
 import type { TipoAgendamento } from '../../lib/types';
 import { colors } from '../../theme';
+import { tr } from '../../lib/idioma';
 
 export default function NovoAgendamento() {
   const params = useLocalSearchParams<{ id?: string; data?: string; ordemId?: string }>();
@@ -15,7 +16,7 @@ export default function NovoAgendamento() {
   const ordemInicial = params.ordemId ? ordens.find((o) => o.id === params.ordemId) : undefined;
 
   const [titulo, setTitulo] = useState(
-    atual?.titulo ?? (ordemInicial ? `Entrega OS #${ordemInicial.numero} — ${ordemInicial.marca} ${ordemInicial.modelo}` : ''),
+    atual?.titulo ?? (ordemInicial ? tr('Entrega OS #{0} — {1} {2}', ordemInicial.numero, ordemInicial.marca, ordemInicial.modelo) : ''),
   );
   const [tipo, setTipo] = useState<TipoAgendamento>(atual?.tipo ?? (ordemInicial ? 'entrega' : 'visita'));
   const [data, setData] = useState<string | null>(
@@ -28,8 +29,8 @@ export default function NovoAgendamento() {
 
   const salvar = async () => {
     if (!titulo.trim() || !data) {
-      const msg = 'Informe o título e a data.';
-      return Platform.OS === 'web' ? globalThis.alert?.(msg) : Alert.alert('Atenção', msg);
+      const msg = tr('Informe o título e a data.');
+      return Platform.OS === 'web' ? globalThis.alert?.(msg) : Alert.alert(tr('Atenção'), msg);
     }
     await salvarAgendamento({
       id: atual?.id,
@@ -53,22 +54,22 @@ export default function NovoAgendamento() {
 
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <Stack.Screen options={{ title: atual ? 'Editar agendamento' : 'Novo agendamento' }} />
+      <Stack.Screen options={{ title: atual ? tr('Editar agendamento') : tr('Novo agendamento') }} />
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
         <Card>
-          <Rotulo>Tipo</Rotulo>
+          <Rotulo>{tr('Tipo')}</Rotulo>
           <Chips
             opcoes={(Object.keys(TIPO_AG) as TipoAgendamento[]).map((t) => ({ value: t, label: TIPO_AG[t].label }))}
             valor={tipo}
             onChange={setTipo}
           />
-          <Campo label="Título *" value={titulo} onChangeText={setTitulo} placeholder="Ex.: Visita técnica — troca de fonte" />
-          <CampoData label="Data e hora *" valor={data} onChange={setData} />
-          <Rotulo>Lembrete</Rotulo>
+          <Campo label={tr('Título *')} value={titulo} onChangeText={setTitulo} placeholder={tr('Ex.: Visita técnica — troca de fonte')} />
+          <CampoData label={tr('Data e hora *')} valor={data} onChange={setData} />
+          <Rotulo>{tr('Lembrete')}</Rotulo>
           <Chips opcoes={LEMBRETES.map((l) => ({ value: l.min, label: l.label }))} valor={lembrete} onChange={setLembrete} />
           {clientes.length > 0 && (
             <>
-              <Rotulo>Cliente (opcional)</Rotulo>
+              <Rotulo>{tr('Cliente (opcional)')}</Rotulo>
               <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 12 }} contentContainerStyle={{ gap: 8 }}>
                 {clientes.map((c) => (
                   <Pressable
@@ -84,13 +85,13 @@ export default function NovoAgendamento() {
           )}
           {ordemId && (
             <Text style={{ color: colors.textSec, marginBottom: 12 }}>
-              Vinculado à OS #{ordens.find((o) => o.id === ordemId)?.numero}
+              {tr('Vinculado à OS #')}{ordens.find((o) => o.id === ordemId)?.numero}
             </Text>
           )}
-          <Campo label="Procedimentos / observações" value={notas} onChangeText={setNotas} multiline placeholder="O que precisa ser feito, o que levar…" />
+          <Campo label={tr('Procedimentos / observações')} value={notas} onChangeText={setNotas} multiline placeholder={tr('O que precisa ser feito, o que levar…')} />
         </Card>
-        <Botao label="Salvar agendamento" icon="checkmark" onPress={salvar} style={{ marginTop: 20 }} />
-        {atual && <Botao label="Excluir agendamento" variante="perigo" icon="trash-outline" onPress={excluir} style={{ marginTop: 12 }} />}
+        <Botao label={tr('Salvar agendamento')} icon="checkmark" onPress={salvar} style={{ marginTop: 20 }} />
+        {atual && <Botao label={tr('Excluir agendamento')} variante="perigo" icon="trash-outline" onPress={excluir} style={{ marginTop: 12 }} />}
       </ScrollView>
     </KeyboardAvoidingView>
   );

@@ -8,6 +8,7 @@ import { linkDoStory, STORY, StoryProduto } from '../../components/StoryProduto'
 import { Botao, Vazio } from '../../components/ui';
 import { useDados } from '../../lib/store';
 import { colors } from '../../theme';
+import { tr } from '../../lib/idioma';
 
 const web = Platform.OS === 'web';
 
@@ -19,7 +20,7 @@ export default function StoryDoProduto() {
   const alvo = useRef<ComponentRef<typeof View>>(null);
   const [gerando, setGerando] = useState(false);
 
-  if (!p) return <Vazio icon="cube-outline" texto="Produto não encontrado." />;
+  if (!p) return <Vazio icon="cube-outline" texto={tr('Produto não encontrado.')} />;
 
   // Arte em tamanho real: 1080 × 1920 pixels físicos (largura lógica = 1080 / densidade da tela)
   const larguraReal = 1080 / PixelRatio.get();
@@ -36,7 +37,7 @@ export default function StoryDoProduto() {
     if (!link) return false;
     try {
       await Clipboard.setStringAsync(link);
-      if (mostrarAviso) avisar('Link copiado', 'No story, toque em adesivos → "Link" e cole.');
+      if (mostrarAviso) avisar(tr('Link copiado'), tr('No story, toque em adesivos → "Link" e cole.'));
       return true;
     } catch {
       return false;
@@ -61,13 +62,13 @@ export default function StoryDoProduto() {
         a.remove();
       } else {
         const uri = await captureRef(alvo, { format: 'png', result: 'tmpfile', width: larguraReal, height: alturaReal });
-        if (!(await Sharing.isAvailableAsync())) return Alert.alert('Ops', 'Compartilhamento indisponível neste aparelho.');
-        await Sharing.shareAsync(uri, { mimeType: 'image/png', UTI: 'public.png', dialogTitle: 'Publicar no story' });
+        if (!(await Sharing.isAvailableAsync())) return Alert.alert(tr('Ops'), tr('Compartilhamento indisponível neste aparelho.'));
+        await Sharing.shareAsync(uri, { mimeType: 'image/png', UTI: 'public.png', dialogTitle: tr('Publicar no story') });
       }
     } catch (e) {
-      const msg = 'Não foi possível gerar a imagem.';
+      const msg = tr('Não foi possível gerar a imagem.');
       if (web) globalThis.alert?.(msg);
-      else Alert.alert('Ops', msg);
+      else Alert.alert(tr('Ops'), msg);
       console.warn('[story]', e);
     } finally {
       setGerando(false);
@@ -76,7 +77,7 @@ export default function StoryDoProduto() {
 
   return (
     <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40, alignItems: 'center' }}>
-      <Stack.Screen options={{ title: 'Story do Instagram' }} />
+      <Stack.Screen options={{ title: tr('Story do Instagram') }} />
 
       {/* prévia (no celular é ela que vira a imagem) */}
       <View style={{ width: larguraReal * escala, height: alturaReal * escala, borderRadius: 14, overflow: 'hidden', borderWidth: 1, borderColor: colors.border }}>
@@ -94,35 +95,35 @@ export default function StoryDoProduto() {
 
       <View style={{ width: '100%', maxWidth: 520, marginTop: 20 }}>
         <Botao
-          label={gerando ? 'Gerando imagem…' : web ? 'Baixar imagem do story' : 'Publicar no story'}
+          label={gerando ? tr('Gerando imagem…') : web ? tr('Baixar imagem do story') : tr('Publicar no story')}
           icon={web ? 'download-outline' : 'logo-instagram'}
           onPress={gerando ? () => {} : gerar}
         />
         <Text style={{ color: colors.textSec, fontSize: 12, marginTop: 10, textAlign: 'center', lineHeight: 18 }}>
           {web
-            ? 'A imagem (1080 × 1920) é salva no computador. Envie para o celular e publique no story pelo Instagram.'
-            : 'Escolha o Instagram na lista e depois "Stories". Preço, estoque e custo não aparecem na arte.'}
+            ? tr('A imagem (1080 × 1920) é salva no computador. Envie para o celular e publique no story pelo Instagram.')
+            : tr('Escolha o Instagram na lista e depois "Stories". Preço, estoque e custo não aparecem na arte.')}
         </Text>
 
         {link ? (
           <View style={{ marginTop: 16, padding: 12, borderRadius: 12, borderWidth: 1, borderColor: '#25D366', backgroundColor: '#25D36614', gap: 8 }}>
-            <Text style={{ color: colors.text, fontWeight: '700' }}>Link do WhatsApp para o story</Text>
+            <Text style={{ color: colors.text, fontWeight: '700' }}>{tr('Link do WhatsApp para o story')}</Text>
             <Text style={{ color: colors.textSec, fontSize: 12, lineHeight: 18 }}>
-              Ao publicar, o link já fica copiado. No Instagram, toque no ícone de adesivos → <Text style={{ fontWeight: '700' }}>Link</Text> → cole. Quem tocar no adesivo abre uma conversa com você já citando o produto.
+              {tr('Ao publicar, o link já fica copiado. No Instagram, toque no ícone de adesivos → ')}<Text style={{ fontWeight: '700' }}>Link</Text>{tr(' → cole. Quem tocar no adesivo abre uma conversa com você já citando o produto.')}
             </Text>
             <Text style={{ color: colors.primary, fontSize: 12 }} numberOfLines={1} selectable>
               {link.split('?')[0]}
             </Text>
-            <Botao label="Copiar link do WhatsApp" variante="secundario" icon="logo-whatsapp" onPress={() => copiarLink()} />
+            <Botao label={tr('Copiar link do WhatsApp')} variante="secundario" icon="logo-whatsapp" onPress={() => copiarLink()} />
           </View>
         ) : (
           <Text style={{ color: colors.warning, fontSize: 12, marginTop: 10, textAlign: 'center' }}>
-            Sem celular para contato: informe no cadastro do produto ou o telefone da loja em Empresa e documentos.
+            {tr('Sem celular para contato: informe no cadastro do produto ou o telefone da loja em Empresa e documentos.')}
           </Text>
         )}
         {!p.foto && (
           <Text style={{ color: colors.warning, fontSize: 12, marginTop: 8, textAlign: 'center' }}>
-            Produto sem foto — adicione uma no cadastro para a arte ficar completa.
+            {tr('Produto sem foto — adicione uma no cadastro para a arte ficar completa.')}
           </Text>
         )}
       </View>

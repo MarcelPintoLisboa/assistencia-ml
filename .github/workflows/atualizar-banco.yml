@@ -27,7 +27,7 @@ jobs:
       DB_URL: ${{ secrets.SUPABASE_DB_URL }}
       PGOPTIONS: -c client_min_messages=warning
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - name: Aplicar
         run: |
           set -euo pipefail

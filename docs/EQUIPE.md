@@ -15,8 +15,8 @@ Antes de rodar o script, o app continua funcionando como antes (cada conta com o
 ## Como o acesso funciona
 
 - **Não existe mais "Criar conta" no app.** O login tem só e-mail e senha.
-- O **administrador geral** (mapl11@hotmail.com) entra em todas as empresas e é o único que cria, edita e exclui empresas, em **Menu → Empresas**.
-- Os usuários são cadastrados em **Menu → Usuários → Adicionar usuário**: o administrador de cada empresa cadastra para a empresa dele, e o administrador geral, para qualquer uma (em **Menu → Empresas**, tocar em uma empresa abre os usuários dela). Informe:
+- O **administrador geral** (mapl11@hotmail.com) entra em todas as empresas e é o único que cria, edita e exclui empresas, em **Menu → Cadastro admin → Empresas**.
+- Os usuários são cadastrados em **Menu → Cadastro admin → Usuários → Adicionar usuário**: o administrador de cada empresa cadastra para a empresa dele, e o administrador geral, para qualquer uma (em **Menu → Cadastro admin → Empresas**, tocar em uma empresa abre os usuários dela). Informe:
   - nome, e-mail e uma **senha provisória** (o app sugere uma, que pode ser trocada);
   - em quais empresas a pessoa entra e a permissão em cada uma: **Usuário** ou **Administrador**.
 - No primeiro acesso, a pessoa entra com a senha provisória e o app **obriga a criar uma senha própria** antes de continuar. Depois ela pode trocar a senha em **Menu → Conta → Trocar senha**.

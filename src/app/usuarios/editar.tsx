@@ -10,6 +10,7 @@ import {
 import { mensagemErro } from '../../lib/supabase';
 import type { Empresa, Membro } from '../../lib/types';
 import { colors } from '../../theme';
+import { tr } from '../../lib/idioma';
 
 type Acesso = Membro & { empresa: string };
 
@@ -41,7 +42,7 @@ export default function EditarUsuario() {
   }, [carregar]);
 
   if (!ehAdmin) {
-    return <Text style={{ color: colors.textSec, padding: 24, textAlign: 'center' }}>Somente administradores podem alterar usuários.</Text>;
+    return <Text style={{ color: colors.textSec, padding: 24, textAlign: 'center' }}>{tr('Somente administradores podem alterar usuários.')}</Text>;
   }
   if (!dados) {
     return erro ? (
@@ -55,14 +56,14 @@ export default function EditarUsuario() {
   const daEmpresa = acessos.find((a) => a.empresa === empresa);
   const nomeEmpresa = empresas.find((e) => e.id === empresa)?.nome ?? '';
   const voce = email === meuEmail;
-  const fixo = voce ? 'Você não pode alterar o próprio acesso.' : email === ADMIN_PRINCIPAL ? 'O administrador geral entra em todas as empresas e não pode ser alterado.' : '';
+  const fixo = voce ? tr('Você não pode alterar o próprio acesso.') : email === ADMIN_PRINCIPAL ? tr('O administrador geral entra em todas as empresas e não pode ser alterado.') : '';
 
   const fazer = async (fn: () => Promise<void>) => {
     setOcupado(true);
     try {
       await fn();
     } catch (e) {
-      Alert.alert('Não foi possível alterar', mensagemErro(e));
+      Alert.alert(tr('Não foi possível alterar'), mensagemErro(e));
     } finally {
       setOcupado(false);
     }
@@ -80,9 +81,9 @@ export default function EditarUsuario() {
       });
     const perde = mudou.filter((x) => x.papel === 'nenhum').map((x) => x.nome);
     if (!perde.length) return gravar();
-    Alert.alert('Remover acesso', `${email} deixará de acessar: ${perde.join(', ')}.`, [
-      { text: 'Cancelar', style: 'cancel' },
-      { text: 'Remover', style: 'destructive', onPress: gravar },
+    Alert.alert(tr('Remover acesso'), tr('{0} deixará de acessar: {1}.', email, perde.join(', ')), [
+      { text: tr('Cancelar'), style: 'cancel' },
+      { text: tr('Remover'), style: 'destructive', onPress: gravar },
     ]);
   };
 
@@ -90,14 +91,14 @@ export default function EditarUsuario() {
     const alvo = daEmpresa ?? acessos[0];
     if (!alvo) return;
     const senha = gerarSenhaProvisoria();
-    Alert.alert('Nova senha provisória', `Gerar a senha provisória "${senha}" para ${email}? A senha atual deixa de funcionar.`, [
-      { text: 'Cancelar', style: 'cancel' },
+    Alert.alert(tr('Nova senha provisória'), tr('Gerar a senha provisória "{0}" para {1}? A senha atual deixa de funcionar.', senha, email), [
+      { text: tr('Cancelar'), style: 'cancel' },
       {
-        text: 'Gerar',
+        text: tr('Gerar'),
         onPress: () =>
           fazer(async () => {
             await redefinirSenha(alvo.id, senha);
-            Alert.alert('Senha redefinida', `Passe para ${email}:\n\nSenha provisória: ${senha}\n\nNo próximo acesso a pessoa cria a própria senha.`);
+            Alert.alert(tr('Senha redefinida'), tr('Passe para {0}:\n\nSenha provisória: {1}\n\nNo próximo acesso a pessoa cria a própria senha.', email, senha));
           }),
       },
     ]);
@@ -108,13 +109,13 @@ export default function EditarUsuario() {
       <Card>
         <Text style={{ color: colors.text, fontWeight: '800', fontSize: 17 }}>{acessos[0]?.nome || email}</Text>
         <Text style={{ color: colors.textSec, marginTop: 2 }}>{email}</Text>
-        {daEmpresa && !daEmpresa.ativo && <Text style={{ color: colors.critical, marginTop: 6 }}>Acesso desativado em {nomeEmpresa}</Text>}
+        {daEmpresa && !daEmpresa.ativo && <Text style={{ color: colors.critical, marginTop: 6 }}>{tr('Acesso desativado em ')}{nomeEmpresa}</Text>}
         {!!fixo && <Text style={{ color: colors.textSec, marginTop: 10, lineHeight: 20 }}>{fixo}</Text>}
       </Card>
 
       {!fixo && (
         <>
-          <Titulo>Empresas com acesso</Titulo>
+          <Titulo>{tr('Empresas com acesso')}</Titulo>
           <Card>
             <EscolhaEmpresas empresas={empresas} papeis={papeis} onChange={setPapeis} travadas={acessos.filter((a) => a.dono).map((a) => a.empresa)} />
           </Card>
@@ -122,11 +123,11 @@ export default function EditarUsuario() {
             <ActivityIndicator color={colors.primary} style={{ marginTop: 24 }} />
           ) : (
             <>
-              <Botao label="Salvar acessos" icon="checkmark" onPress={salvar} style={{ marginTop: 16 }} />
-              <Botao label="Gerar nova senha provisória" variante="secundario" icon="key-outline" onPress={novaSenha} style={{ marginTop: 10 }} />
+              <Botao label={tr('Salvar acessos')} icon="checkmark" onPress={salvar} style={{ marginTop: 16 }} />
+              <Botao label={tr('Gerar nova senha provisória')} variante="secundario" icon="key-outline" onPress={novaSenha} style={{ marginTop: 10 }} />
               {daEmpresa && !daEmpresa.dono && (
                 <Botao
-                  label={daEmpresa.ativo ? `Desativar acesso em ${nomeEmpresa}` : `Reativar acesso em ${nomeEmpresa}`}
+                  label={daEmpresa.ativo ? tr('Desativar acesso em {0}', nomeEmpresa) : tr('Reativar acesso em {0}', nomeEmpresa)}
                   variante="secundario"
                   icon={daEmpresa.ativo ? 'pause-circle-outline' : 'play-circle-outline'}
                   onPress={() => fazer(async () => {

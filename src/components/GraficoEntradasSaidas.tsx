@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { colors } from '../theme';
+import { colors, criarEstilos } from '../theme';
+import { tr } from '../lib/idioma';
 
 export interface Ponto {
   label: string;
@@ -24,21 +25,21 @@ export function GraficoEntradasSaidas({ dados }: { dados: Ponto[] }) {
     <View>
       <View style={st.cabecalho}>
         <View style={st.legenda}>
-          <Legenda cor={colors.seriesIn} texto="Entradas" />
-          <Legenda cor={colors.seriesOut} texto="Saídas" />
+          <Legenda cor={colors.seriesIn} texto={tr('Entradas')} />
+          <Legenda cor={colors.seriesOut} texto={tr('Saídas')} />
         </View>
         <Pressable onPress={() => setTabela(!tabela)} hitSlop={8}>
-          <Text style={st.link}>{tabela ? 'Ver gráfico' : 'Ver tabela'}</Text>
+          <Text style={st.link}>{tabela ? tr('Ver gráfico') : tr('Ver tabela')}</Text>
         </Pressable>
       </View>
 
       {tabela ? (
         <View>
           <View style={[st.tr, st.trHead]}>
-            <Text style={[st.td, st.th, { flex: 2 }]}>Período</Text>
-            <Text style={[st.td, st.th]}>Entradas</Text>
-            <Text style={[st.td, st.th]}>Saídas</Text>
-            <Text style={[st.td, st.th]}>Saldo</Text>
+            <Text style={[st.td, st.th, { flex: 2 }]}>{tr('Período')}</Text>
+            <Text style={[st.td, st.th]}>{tr('Entradas')}</Text>
+            <Text style={[st.td, st.th]}>{tr('Saídas')}</Text>
+            <Text style={[st.td, st.th]}>{tr('Saldo')}</Text>
           </View>
           {dados.map((d) => (
             <View key={d.detalhe} style={st.tr}>
@@ -55,11 +56,11 @@ export function GraficoEntradasSaidas({ dados }: { dados: Ponto[] }) {
             {p ? (
               <Text style={st.tooltipTxt}>
                 <Text style={{ fontWeight: '700', color: colors.text }}>{p.detalhe}</Text>
-                {'   '}Entradas <Text style={st.num}>{p.entradas}</Text>
-                {'   '}Saídas <Text style={st.num}>{p.saidas}</Text>
+                {'   '}{tr('Entradas ')}<Text style={st.num}>{p.entradas}</Text>
+                {'   '}{tr('Saídas ')}<Text style={st.num}>{p.saidas}</Text>
               </Text>
             ) : (
-              <Text style={[st.tooltipTxt, { color: colors.textMuted }]}>Toque numa coluna para ver os valores</Text>
+              <Text style={[st.tooltipTxt, { color: colors.textMuted }]}>{tr('Toque numa coluna para ver os valores')}</Text>
             )}
           </View>
 
@@ -84,7 +85,7 @@ export function GraficoEntradasSaidas({ dados }: { dados: Ponto[] }) {
                       key={d.detalhe}
                       onPress={() => setSel(ativo ? null : i)}
                       style={[st.grupo, ativo && st.grupoAtivo]}
-                      accessibilityLabel={`${d.detalhe}: ${d.entradas} entradas, ${d.saidas} saídas`}
+                      accessibilityLabel={tr('{0}: {1} entradas, {2} saídas', d.detalhe, d.entradas, d.saidas)}
                     >
                       <View style={[st.barra, { height: (d.entradas / topo) * ALTURA, backgroundColor: colors.seriesIn, opacity: esmaecer ? 0.4 : 1 }]} />
                       <View style={[st.barra, { height: (d.saidas / topo) * ALTURA, backgroundColor: colors.seriesOut, opacity: esmaecer ? 0.4 : 1 }]} />
@@ -114,7 +115,7 @@ function Legenda({ cor, texto }: { cor: string; texto: string }) {
   );
 }
 
-const st = StyleSheet.create({
+const st = criarEstilos(() => ({
   cabecalho: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 },
   legenda: { flexDirection: 'row', gap: 14 },
   link: { color: colors.primary, fontSize: 12, fontWeight: '600' },
@@ -140,4 +141,4 @@ const st = StyleSheet.create({
   trHead: { borderBottomColor: colors.textMuted },
   td: { flex: 1, color: colors.text, fontSize: 13, textAlign: 'right', fontVariant: ['tabular-nums'] },
   th: { color: colors.textSec, fontWeight: '700', fontSize: 12 },
-});
+}));

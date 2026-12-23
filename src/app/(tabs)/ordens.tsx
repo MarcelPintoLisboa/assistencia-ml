@@ -1,13 +1,14 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { FlatList, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { FlatList, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { estaAtrasada, OrdemItem } from '../../components/Itens';
 import { Botao, Busca, Chips, Fab, Vazio } from '../../components/ui';
 import { STATUS, STATUS_ORDEM } from '../../lib/format';
 import { useDados } from '../../lib/store';
 import { useDeitado, useDesktop, useGrade } from '../../lib/desktop';
-import { colors } from '../../theme';
+import { colors, criarEstilos } from '../../theme';
+import { tr } from '../../lib/idioma';
 
 type Filtro = 'abertas' | 'atrasadas' | 'todas' | (typeof STATUS_ORDEM)[number];
 
@@ -19,12 +20,9 @@ export default function Ordens() {
   const params = useLocalSearchParams<{ filtro?: string }>();
   const { ordens, cliente } = useDados();
   const [busca, setBusca] = useState('');
-  const [filtro, setFiltro] = useState<Filtro>((params.filtro as Filtro) || 'abertas');
-  const [filtroParam, setFiltroParam] = useState(params.filtro);
-  if (params.filtro !== filtroParam) {
-    setFiltroParam(params.filtro);
-    if (params.filtro) setFiltro(params.filtro as Filtro);
-  }
+  // o filtro fica no endereço da tela, para o menu marcar o item certo
+  const filtro = (params.filtro as Filtro) || 'abertas';
+  const setFiltro = (f: Filtro) => router.setParams({ filtro: f });
 
   const lista = useMemo(() => {
     const q = busca.trim().toLowerCase();
@@ -47,17 +45,17 @@ export default function Ordens() {
   }, [ordens, filtro, busca, cliente]);
 
   const opcoes: { value: Filtro; label: string; color?: string }[] = [
-    { value: 'abertas', label: 'Abertas' },
-    { value: 'atrasadas', label: 'Atrasadas', color: colors.critical },
-    ...STATUS_ORDEM.map((s) => ({ value: s as Filtro, label: STATUS[s].label, color: STATUS[s].color })),
-    { value: 'todas', label: 'Todas' },
+    { value: 'abertas', label: tr('Abertas') },
+    { value: 'atrasadas', label: tr('Atrasadas'), color: colors.critical },
+    ...STATUS_ORDEM.map((s) => ({ value: s as Filtro, label: tr(STATUS[s].label), color: STATUS[s].color })),
+    { value: 'todas', label: tr('Todas') },
   ];
 
   const topo = (
     <>
       <View style={g.conteudo}>
-        <Text style={st.h1}>Ordens de serviço</Text>
-        <Busca value={busca} onChangeText={setBusca} placeholder="Buscar por nº, cliente, modelo, série…" />
+        <Text style={st.h1}>{tr('Ordens de serviço')}</Text>
+        <Busca value={busca} onChangeText={setBusca} placeholder={tr('Buscar por nº, cliente, modelo, série…')} />
       </View>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0, flexShrink: 0 }} contentContainerStyle={[st.filtros, g.conteudo]}>
         <Chips opcoes={opcoes} valor={filtro} onChange={setFiltro} />
@@ -82,22 +80,22 @@ export default function Ordens() {
         ListHeaderComponent={
           <>
             {deitado && <View style={g.sangria}>{topo}</View>}
-            <Text style={st.contagem}>{lista.length} ordem(ns)</Text>
+            <Text style={st.contagem}>{lista.length}{tr(' ordem(ns)')}</Text>
           </>
         }
         ListEmptyComponent={
-          <Vazio icon="construct-outline" texto="Nenhuma ordem encontrada neste filtro.">
-            <Botao label="Nova ordem de serviço" icon="add" onPress={() => router.push('/ordem/nova')} />
+          <Vazio icon="construct-outline" texto={tr('Nenhuma ordem encontrada neste filtro.')}>
+            <Botao label={tr('Nova ordem de serviço')} icon="add" onPress={() => router.push('/ordem/nova')} />
           </Vazio>
         }
       />
-      <Fab label="Nova OS (F2)" onPress={() => router.push('/ordem/nova')} />
+      <Fab label={tr('Nova OS (F2)')} onPress={() => router.push('/ordem/nova')} />
     </View>
   );
 }
 
-const st = StyleSheet.create({
+const st = criarEstilos(() => ({
   h1: { color: colors.text, fontSize: 26, fontWeight: '800', marginBottom: 12 },
   filtros: { paddingHorizontal: 16, paddingTop: 12 },
   contagem: { color: colors.textMuted, fontSize: 12, marginBottom: 8 },
-});
+}));

@@ -1,6 +1,7 @@
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import { Alert, Platform } from 'react-native';
+import { tr } from './idioma';
 
 export const A4 = { width: 595, height: 842 };
 
@@ -16,7 +17,7 @@ const desktop = (globalThis as { desktop?: Desktop }).desktop;
 /** true quando roda no app desktop (Windows) */
 export const ehDesktop = !!desktop;
 
-const avisar = (msg: string) => Alert.alert('Ops', msg);
+const avisar = (msg: string) => Alert.alert(tr('Ops'), msg);
 
 /** No navegador: imprime só o documento, por um iframe escondido (o expo-print imprimiria a tela toda). */
 function imprimirNoNavegador(html: string) {
@@ -45,7 +46,7 @@ export async function imprimir(html: string, tamanho: Tamanho = A4) {
     if (Platform.OS === 'web') return imprimirNoNavegador(html);
     await Print.printAsync({ html, ...tamanho });
   } catch (e) {
-    if (!String(e).toLowerCase().includes('cancel')) avisar('Não foi possível imprimir.');
+    if (!String(e).toLowerCase().includes('cancel')) avisar(tr('Não foi possível imprimir.'));
   }
 }
 
@@ -53,9 +54,9 @@ export async function imprimir(html: string, tamanho: Tamanho = A4) {
 export async function compartilharPdf(html: string, titulo: string, tamanho: Tamanho = A4) {
   if (desktop) {
     try {
-      if (await desktop.salvarPdf(html, titulo, tamanho)) Alert.alert('PDF salvo', 'O arquivo foi salvo e aberto.');
+      if (await desktop.salvarPdf(html, titulo, tamanho)) Alert.alert(tr('PDF salvo'), tr('O arquivo foi salvo e aberto.'));
     } catch {
-      avisar('Não foi possível gerar o PDF.');
+      avisar(tr('Não foi possível gerar o PDF.'));
     }
     return;
   }
@@ -65,9 +66,9 @@ export async function compartilharPdf(html: string, titulo: string, tamanho: Tam
     if (await Sharing.isAvailableAsync()) {
       await Sharing.shareAsync(uri, { mimeType: 'application/pdf', dialogTitle: titulo, UTI: 'com.adobe.pdf' });
     } else {
-      avisar('Compartilhamento indisponível neste aparelho.');
+      avisar(tr('Compartilhamento indisponível neste aparelho.'));
     }
   } catch {
-    avisar('Não foi possível gerar o PDF.');
+    avisar(tr('Não foi possível gerar o PDF.'));
   }
 }

@@ -1,11 +1,12 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { FlatList, Pressable, Text, View } from 'react-native';
 import { Botao, Busca, Fab, Vazio } from '../components/ui';
 import { useDeitado, useGrade } from '../lib/desktop';
 import { useDados } from '../lib/store';
-import { colors, radius } from '../theme';
+import { colors, criarEstilos, radius } from '../theme';
+import { tr } from '../lib/idioma';
 
 export default function Clientes() {
   const { clientes, ordens } = useDados();
@@ -22,7 +23,7 @@ export default function Clientes() {
 
   const topo = (
       <View style={[g.conteudo, { marginBottom: 12 }]}>
-        <Busca value={busca} onChangeText={setBusca} placeholder="Buscar por nome, telefone ou e-mail" />
+        <Busca value={busca} onChangeText={setBusca} placeholder={tr('Buscar por nome, telefone ou e-mail')} />
       </View>
   );
 
@@ -52,11 +53,11 @@ export default function Clientes() {
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={st.nome}>{item.nome}</Text>
-                <Text style={st.sub}>{item.telefone || item.email || 'Sem contato'}</Text>
+                <Text style={st.sub}>{item.telefone || item.email || tr('Sem contato')}</Text>
               </View>
               <View style={{ alignItems: 'flex-end' }}>
-                <Text style={st.n}>{os.length} OS</Text>
-                {abertas > 0 && <Text style={{ color: colors.primary, fontSize: 11 }}>{abertas} aberta(s)</Text>}
+                <Text style={st.n}>{os.length}{tr(' OS')}</Text>
+                {abertas > 0 && <Text style={{ color: colors.primary, fontSize: 11 }}>{abertas}{tr(' aberta(s)')}</Text>}
               </View>
               <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
             </Pressable>
@@ -64,17 +65,17 @@ export default function Clientes() {
           );
         }}
         ListEmptyComponent={
-          <Vazio icon="people-outline" texto="Nenhum cliente cadastrado ainda.">
-            <Botao label="Cadastrar cliente" icon="person-add" onPress={() => router.push('/cliente/novo')} />
+          <Vazio icon="people-outline" texto={tr('Nenhum cliente cadastrado ainda.')}>
+            <Botao label={tr('Cadastrar cliente')} icon="person-add" onPress={() => router.push('/cliente/novo')} />
           </Vazio>
         }
       />
-      <Fab icon="person-add" label="Novo cliente (F4)" onPress={() => router.push('/cliente/novo')} />
+      <Fab icon="person-add" label={tr('Novo cliente (F4)')} onPress={() => router.push('/cliente/novo')} />
     </View>
   );
 }
 
-const st = StyleSheet.create({
+const st = criarEstilos(() => ({
   h1: { color: colors.text, fontSize: 26, fontWeight: '800', marginBottom: 12 },
   item: {
     flexDirection: 'row',
@@ -101,4 +102,4 @@ const st = StyleSheet.create({
   nome: { color: colors.text, fontSize: 15, fontWeight: '700' },
   sub: { color: colors.textSec, fontSize: 13, marginTop: 2 },
   n: { color: colors.text, fontWeight: '700', fontSize: 13 },
-});
+}));

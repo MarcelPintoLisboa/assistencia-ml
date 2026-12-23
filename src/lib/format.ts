@@ -1,5 +1,6 @@
 import type { Ionicons } from '@expo/vector-icons';
 import { colors } from '../theme';
+import { tr } from './idioma';
 import type { Prioridade, StatusOS, TipoAgendamento } from './types';
 
 type IconName = keyof typeof Ionicons.glyphMap;
@@ -20,7 +21,7 @@ export const fmtHora = (iso: string) => {
 };
 
 export const fmtDataHora = (iso: string | null | undefined) =>
-  iso ? `${fmtData(iso)} às ${fmtHora(iso)}` : '—';
+  iso ? tr('{0} às {1}', fmtData(iso), fmtHora(iso)) : '—';
 
 export const fmtMoeda = (v: number) =>
   'R$ ' +
@@ -50,14 +51,14 @@ export const diasEntre = (a: Date, b: Date) =>
   Math.round((inicioDoDia(b).getTime() - inicioDoDia(a).getTime()) / 86400000);
 
 export const STATUS: Record<StatusOS, { label: string; color: string; icon: IconName }> = {
-  recebido: { label: 'Recebido', color: colors.primary, icon: 'download-outline' },
-  diagnostico: { label: 'Em diagnóstico', color: '#60A5FA', icon: 'search-outline' },
-  aguardando_aprovacao: { label: 'Aguard. aprovação', color: colors.warning, icon: 'hourglass-outline' },
-  aguardando_peca: { label: 'Aguard. peça', color: colors.serious, icon: 'cube-outline' },
-  em_reparo: { label: 'Em reparo', color: '#A78BFA', icon: 'construct-outline' },
-  pronto: { label: 'Pronto', color: colors.good, icon: 'checkmark-circle-outline' },
-  entregue: { label: 'Entregue', color: colors.textMuted, icon: 'exit-outline' },
-  cancelado: { label: 'Cancelado', color: colors.critical, icon: 'close-circle-outline' },
+  recebido: { label: 'Recebido', get color() { return colors.primary; }, icon: 'download-outline' },
+  diagnostico: { label: 'Em diagnóstico', get color() { return colors.info; }, icon: 'search-outline' },
+  aguardando_aprovacao: { label: 'Aguard. aprovação', get color() { return colors.warning; }, icon: 'hourglass-outline' },
+  aguardando_peca: { label: 'Aguard. peça', get color() { return colors.serious; }, icon: 'cube-outline' },
+  em_reparo: { label: 'Em reparo', get color() { return colors.roxo; }, icon: 'construct-outline' },
+  pronto: { label: 'Pronto', get color() { return colors.good; }, icon: 'checkmark-circle-outline' },
+  entregue: { label: 'Entregue', get color() { return colors.textMuted; }, icon: 'exit-outline' },
+  cancelado: { label: 'Cancelado', get color() { return colors.critical; }, icon: 'close-circle-outline' },
 };
 
 export const STATUS_ORDEM: StatusOS[] = [
@@ -66,10 +67,10 @@ export const STATUS_ORDEM: StatusOS[] = [
 ];
 
 export const PRIORIDADE: Record<Prioridade, { label: string; color: string }> = {
-  baixa: { label: 'Baixa', color: colors.textMuted },
-  normal: { label: 'Normal', color: colors.primary },
-  alta: { label: 'Alta', color: colors.warning },
-  urgente: { label: 'Urgente', color: colors.critical },
+  baixa: { label: 'Baixa', get color() { return colors.textMuted; } },
+  normal: { label: 'Normal', get color() { return colors.primary; } },
+  alta: { label: 'Alta', get color() { return colors.warning; } },
+  urgente: { label: 'Urgente', get color() { return colors.critical; } },
 };
 
 export const TIPO_AG: Record<TipoAgendamento, { label: string; icon: IconName }> = {

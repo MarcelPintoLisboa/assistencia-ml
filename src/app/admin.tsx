@@ -1,14 +1,15 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, Stack } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, Text, View } from 'react-native';
 import { Barra, GraficoBarras } from '../components/GraficoBarras';
 import { Card, Chips, Titulo } from '../components/ui';
 import { DIAS_SEMANA, fmtMoeda, inicioDoDia, MESES, MESES_LONGOS, PAGAMENTO } from '../lib/format';
 import { useDuasColunas } from '../lib/desktop';
 import { useDados } from '../lib/store';
 import type { FormaPagamento } from '../lib/types';
-import { colors, radius } from '../theme';
+import { colors, criarEstilos, radius } from '../theme';
+import { tr } from '../lib/idioma';
 
 type Periodo = 'hoje' | '7d' | 'mes' | '6m';
 
@@ -16,7 +17,7 @@ export default function Admin() {
   const { ehAdmin } = useDados();
   return (
     <>
-      <Stack.Screen options={{ title: 'Painel do administrador' }} />
+      <Stack.Screen options={{ title: tr('Painel do administrador') }} />
       {ehAdmin ? (
         <Indicadores />
       ) : (
@@ -24,9 +25,9 @@ export default function Admin() {
           <View style={st.cadeado}>
             <Ionicons name="lock-closed" size={36} color={colors.primary} />
           </View>
-          <Text style={st.h}>Área restrita</Text>
+          <Text style={st.h}>{tr('Área restrita')}</Text>
           <Text style={{ color: colors.textSec, textAlign: 'center', lineHeight: 20 }}>
-            Os indicadores de vendas, custos e lucro são visíveis apenas para administradores.
+            {tr('Os indicadores de vendas, custos e lucro são visíveis apenas para administradores.')}
           </Text>
         </View>
       )}
@@ -80,20 +81,20 @@ function Indicadores() {
       serie = Array.from({ length: 6 }, (_, k) => {
         const a = new Date(hoje.getFullYear(), hoje.getMonth() - 5 + k, 1);
         const b = new Date(a.getFullYear(), a.getMonth() + 1, 1);
-        return { label: MESES[a.getMonth()], detalhe: `${MESES_LONGOS[a.getMonth()]} ${a.getFullYear()}`, valor: doIntervalo(a, b) };
+        return { label: tr(MESES[a.getMonth()]), detalhe: `${tr(MESES_LONGOS[a.getMonth()])} ${a.getFullYear()}`, valor: doIntervalo(a, b) };
       });
     } else if (periodo === 'mes') {
       const semanas = Math.ceil((hoje.getDate() + 1) / 7);
       serie = Array.from({ length: semanas }, (_, k) => {
         const a = new Date(hoje.getFullYear(), hoje.getMonth(), 1 + k * 7);
         const b = new Date(hoje.getFullYear(), hoje.getMonth(), Math.min(1 + (k + 1) * 7, hoje.getDate() + 1));
-        return { label: `Sem ${k + 1}`, detalhe: `${a.getDate()} a ${b.getDate() - 1}/${a.getMonth() + 1}`, valor: doIntervalo(a, b) };
+        return { label: tr('Sem {0}', k + 1), detalhe: `${a.getDate()} a ${b.getDate() - 1}/${a.getMonth() + 1}`, valor: doIntervalo(a, b) };
       });
     } else {
       serie = Array.from({ length: 7 }, (_, k) => {
         const a = new Date(hoje.getTime() - (6 - k) * 86400000);
         const b = new Date(a.getTime() + 86400000);
-        return { label: DIAS_SEMANA[a.getDay()], detalhe: `${DIAS_SEMANA[a.getDay()]} ${a.getDate()}/${a.getMonth() + 1}`, valor: doIntervalo(a, b) };
+        return { label: tr(DIAS_SEMANA[a.getDay()]), detalhe: `${tr(DIAS_SEMANA[a.getDay()])} ${a.getDate()}/${a.getMonth() + 1}`, valor: doIntervalo(a, b) };
       });
     }
 
@@ -117,10 +118,10 @@ function Indicadores() {
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
         <Chips<Periodo>
           opcoes={[
-            { value: 'hoje', label: 'Hoje' },
-            { value: '7d', label: '7 dias' },
-            { value: 'mes', label: 'Mês' },
-            { value: '6m', label: '6 meses' },
+            { value: 'hoje', label: tr('Hoje') },
+            { value: '7d', label: tr('7 dias') },
+            { value: 'mes', label: tr('Mês') },
+            { value: '6m', label: tr('6 meses') },
           ]}
           valor={periodo}
           onChange={setPeriodo}
@@ -128,26 +129,26 @@ function Indicadores() {
       </View>
 
       <View style={st.kpis}>
-        <Kpi icon="cash-outline" label="Faturamento" valor={fmtMoeda(dados.faturamento)} destaque />
-        <Kpi icon="trending-up-outline" label={`Lucro bruto · ${dados.margem.toFixed(0)}%`} valor={fmtMoeda(dados.lucro)} />
-        <Kpi icon="receipt-outline" label="Vendas" valor={`${dados.qtd}`} sub={`${dados.unidades} itens`} />
-        <Kpi icon="pricetag-outline" label="Ticket médio" valor={fmtMoeda(dados.ticket)} />
-        <Kpi icon="construct-outline" label="Serviços entregues" valor={fmtMoeda(dados.servicos)} />
-        <Kpi icon="close-circle-outline" label="Canceladas" valor={`${dados.canceladas}`} />
+        <Kpi icon="cash-outline" label={tr('Faturamento')} valor={fmtMoeda(dados.faturamento)} destaque />
+        <Kpi icon="trending-up-outline" label={tr('Lucro bruto · {0}%', dados.margem.toFixed(0))} valor={fmtMoeda(dados.lucro)} />
+        <Kpi icon="receipt-outline" label={tr('Vendas')} valor={`${dados.qtd}`} sub={tr('{0} itens', dados.unidades)} />
+        <Kpi icon="pricetag-outline" label={tr('Ticket médio')} valor={fmtMoeda(dados.ticket)} />
+        <Kpi icon="construct-outline" label={tr('Serviços entregues')} valor={fmtMoeda(dados.servicos)} />
+        <Kpi icon="close-circle-outline" label={tr('Canceladas')} valor={`${dados.canceladas}`} />
       </View>
 
-      <Titulo>Faturamento de vendas</Titulo>
+      <Titulo>{tr('Faturamento de vendas')}</Titulo>
       <Card>
         <GraficoBarras dados={dados.serie} formatar={fmtMoeda} />
       </Card>
 
-      <Titulo>Vendas por tipo</Titulo>
+      <Titulo>{tr('Vendas por tipo')}</Titulo>
       <Card>
-        {dados.porCat.length === 0 && <Text style={{ color: colors.textSec }}>Sem vendas no período.</Text>}
+        {dados.porCat.length === 0 && <Text style={{ color: colors.textSec }}>{tr('Sem vendas no período.')}</Text>}
         {dados.porCat.map(([cat, v]) => (
           <View key={cat} style={st.barraLinha}>
             <Ionicons name={tipo(cat).icone} size={16} color={colors.primary} />
-            <Text style={st.barraRot}>{tipo(cat).nome}</Text>
+            <Text style={st.barraRot}>{tr(tipo(cat).nome)}</Text>
             <View style={st.trilho}>
               <View style={[st.barra, { width: `${(v.valor / maxCat) * 100}%` }]} />
             </View>
@@ -156,33 +157,33 @@ function Indicadores() {
         ))}
         {dados.porCat.length > 0 && (
           <Text style={{ color: colors.textMuted, fontSize: 12, marginTop: 6 }}>
-            {tipo('drone').nome}: {Math.round(((dados.porCat.find(([c]) => c === 'drone')?.[1].valor ?? 0) / (dados.faturamento || 1)) * 100)}% · {tipo('videogame').nome}:{' '}
-            {Math.round(((dados.porCat.find(([c]) => c === 'videogame')?.[1].valor ?? 0) / (dados.faturamento || 1)) * 100)}% do faturamento
+            {tr(tipo('drone').nome)}: {Math.round(((dados.porCat.find(([c]) => c === 'drone')?.[1].valor ?? 0) / (dados.faturamento || 1)) * 100)}% · {tr(tipo('videogame').nome)}:{' '}
+            {Math.round(((dados.porCat.find(([c]) => c === 'videogame')?.[1].valor ?? 0) / (dados.faturamento || 1)) * 100)}{tr('% do faturamento')}
           </Text>
         )}
       </Card>
 
-      <Titulo>Mais vendidos</Titulo>
+      <Titulo>{tr('Mais vendidos')}</Titulo>
       <Card>
-        {dados.top.length === 0 && <Text style={{ color: colors.textSec }}>Sem vendas no período.</Text>}
+        {dados.top.length === 0 && <Text style={{ color: colors.textSec }}>{tr('Sem vendas no período.')}</Text>}
         {dados.top.map((p, i) => (
           <View key={p.nome} style={[st.top, i > 0 && { borderTopWidth: 1, borderTopColor: colors.border }]}>
             <Text style={st.rank}>{i + 1}</Text>
             <View style={{ flex: 1 }}>
               <Text style={{ color: colors.text, fontWeight: '600' }} numberOfLines={1}>{p.nome}</Text>
-              <Text style={{ color: colors.textSec, fontSize: 12 }}>{p.qtd} unidade(s)</Text>
+              <Text style={{ color: colors.textSec, fontSize: 12 }}>{p.qtd}{tr(' unidade(s)')}</Text>
             </View>
             <Text style={{ color: colors.text, fontWeight: '700' }}>{fmtMoeda(p.valor)}</Text>
           </View>
         ))}
       </Card>
 
-      <Titulo>Formas de pagamento</Titulo>
+      <Titulo>{tr('Formas de pagamento')}</Titulo>
       <Card>
-        {dados.porPg.length === 0 && <Text style={{ color: colors.textSec }}>Sem vendas no período.</Text>}
+        {dados.porPg.length === 0 && <Text style={{ color: colors.textSec }}>{tr('Sem vendas no período.')}</Text>}
         {dados.porPg.map(([pg, v]) => (
           <View key={pg} style={st.barraLinha}>
-            <Text style={st.barraRot}>{PAGAMENTO[pg]}</Text>
+            <Text style={st.barraRot}>{tr(PAGAMENTO[pg])}</Text>
             <View style={st.trilho}>
               <View style={[st.barra, { width: `${(v / maxPg) * 100}%` }]} />
             </View>
@@ -191,21 +192,21 @@ function Indicadores() {
         ))}
       </Card>
 
-      <Titulo acao={{ label: 'Produtos', onPress: () => router.push('/produtos') }}>Estoque</Titulo>
+      <Titulo acao={{ label: tr('Produtos'), onPress: () => router.push('/produtos') }}>{tr('Estoque')}</Titulo>
       <Card>
         <Text style={{ color: colors.textSec }}>
-          Valor em estoque (custo): <Text style={{ color: colors.text, fontWeight: '800' }}>{fmtMoeda(valorEstoque)}</Text>
+          {tr('Valor em estoque (custo): ')}<Text style={{ color: colors.text, fontWeight: '800' }}>{fmtMoeda(valorEstoque)}</Text>
         </Text>
         {estoqueBaixo.length > 0 ? (
           estoqueBaixo.map((p) => (
             <Pressable key={p.id} onPress={() => router.push({ pathname: '/produtos/editar', params: { id: p.id } })} style={st.baixo}>
               <Ionicons name="alert-circle" size={16} color={colors.warning} />
               <Text style={{ color: colors.text, flex: 1 }} numberOfLines={1}>{p.nome}</Text>
-              <Text style={{ color: colors.warning, fontWeight: '700' }}>{p.estoque} un.</Text>
+              <Text style={{ color: colors.warning, fontWeight: '700' }}>{p.estoque}{tr(' un.')}</Text>
             </Pressable>
           ))
         ) : (
-          <Text style={{ color: colors.textSec, marginTop: 8 }}>Nenhum produto com estoque baixo.</Text>
+          <Text style={{ color: colors.textSec, marginTop: 8 }}>{tr('Nenhum produto com estoque baixo.')}</Text>
         )}
       </Card>
     </ScrollView>
@@ -224,7 +225,7 @@ function Kpi({ icon, label, valor, sub, destaque }: { icon: keyof typeof Ionicon
   );
 }
 
-const st = StyleSheet.create({
+const st = criarEstilos(() => ({
   cadeado: { width: 80, height: 80, borderRadius: 40, backgroundColor: colors.primary + '18', alignItems: 'center', justifyContent: 'center', marginTop: 20 },
   h: { color: colors.text, fontSize: 20, fontWeight: '800' },
   kpis: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 4 },
@@ -239,4 +240,4 @@ const st = StyleSheet.create({
   top: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10 },
   rank: { color: colors.primary, fontWeight: '900', fontSize: 18, width: 22, textAlign: 'center' },
   baixo: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 8, borderTopWidth: 1, borderTopColor: colors.border, marginTop: 6 },
-});
+}));

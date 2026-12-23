@@ -6,6 +6,7 @@ import type { FichaEntrada } from '../lib/types';
 import { colors } from '../theme';
 import { CampoData } from './CampoData';
 import { Campo, Card, ChipsMulti, Escolha, Rotulo } from './ui';
+import { tr } from '../lib/idioma';
 
 type Opcao<T> = { value: T; label: string };
 
@@ -53,9 +54,9 @@ export function FichaEntradaForm({ ficha, onChange, abertaInicial }: { ficha: Fi
       <Pressable onPress={() => setAberta(!aberta)} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }} accessibilityRole="button">
         <Ionicons name="document-text-outline" size={20} color={colors.primary} />
         <View style={{ flex: 1 }}>
-          <Text style={{ color: colors.text, fontWeight: '700', fontSize: 15 }}>Ficha técnica de entrada</Text>
+          <Text style={{ color: colors.text, fontWeight: '700', fontSize: 15 }}>{tr('Ficha técnica de entrada')}</Text>
           <Text style={{ color: colors.textSec, fontSize: 12 }}>
-            Opcional{preenchidos ? ` · ${preenchidos} campo${preenchidos > 1 ? 's' : ''} preenchido${preenchidos > 1 ? 's' : ''}` : ''}
+            {tr('Opcional')}{preenchidos ? tr(' · {0} campo{1} preenchido{2}', preenchidos, preenchidos > 1 ? 's' : '', preenchidos > 1 ? 's' : '') : ''}
           </Text>
         </View>
         <Ionicons name={aberta ? 'chevron-up' : 'chevron-down'} size={20} color={colors.textSec} />
@@ -63,42 +64,42 @@ export function FichaEntradaForm({ ficha, onChange, abertaInicial }: { ficha: Fi
 
       {aberta && (
         <View style={{ marginTop: 16 }}>
-          <Escolha rotulo="Tipo de entrada" opcoes={TIPOS} valor={ficha.tipo} onChange={(v) => set('tipo', v)} />
-          <CampoData label="Data de entrada" valor={ficha.data ?? null} onChange={(v) => set('data', v ?? undefined)} comHora={false} opcional />
+          <Escolha rotulo={tr('Tipo de entrada')} opcoes={TIPOS} valor={ficha.tipo} onChange={(v) => set('tipo', v)} />
+          <CampoData label={tr('Data de entrada')} valor={ficha.data ?? null} onChange={(v) => set('data', v ?? undefined)} comHora={false} opcional />
           <View style={{ flexDirection: 'row', gap: 10 }}>
             <View style={{ flex: 1 }}>
-              <Campo label="OS" value={ficha.os ?? ''} onChangeText={(t) => set('os', t)} />
+              <Campo label={tr('OS')} value={ficha.os ?? ''} onChangeText={(t) => set('os', t)} />
             </View>
             <View style={{ flex: 1 }}>
-              <Campo label="Técnico" value={ficha.tecnico ?? ''} onChangeText={(t) => set('tecnico', t)} />
+              <Campo label={tr('Técnico')} value={ficha.tecnico ?? ''} onChangeText={(t) => set('tecnico', t)} />
             </View>
           </View>
 
-          <Campo label="Nome do ex-proprietário" value={ficha.exProprietario ?? ''} onChangeText={(t) => set('exProprietario', t)} />
-          <Campo label="Endereço" value={ficha.endereco ?? ''} onChangeText={(t) => set('endereco', t)} />
+          <Campo label={tr('Nome do ex-proprietário')} value={ficha.exProprietario ?? ''} onChangeText={(t) => set('exProprietario', t)} />
+          <Campo label={tr('Endereço')} value={ficha.endereco ?? ''} onChangeText={(t) => set('endereco', t)} />
           <View style={{ flexDirection: 'row', gap: 10 }}>
             <View style={{ flex: 1 }}>
-              <Campo label="RG ou CPF" value={ficha.documento ?? ''} onChangeText={(t) => set('documento', t)} />
+              <Campo label={tr('RG ou CPF')} value={ficha.documento ?? ''} onChangeText={(t) => set('documento', t)} />
             </View>
             <View style={{ flex: 1 }}>
-              <Campo label="Telefone" value={ficha.telefone ?? ''} onChangeText={(t) => set('telefone', t)} keyboardType="phone-pad" />
+              <Campo label={tr('Telefone')} value={ficha.telefone ?? ''} onChangeText={(t) => set('telefone', t)} keyboardType="phone-pad" />
             </View>
           </View>
-          <Campo label="Nº de série (NS)" value={ficha.numeroSerie ?? ''} onChangeText={(t) => set('numeroSerie', t)} autoCapitalize="characters" />
+          <Campo label={tr('Nº de série (NS)')} value={ficha.numeroSerie ?? ''} onChangeText={(t) => set('numeroSerie', t)} autoCapitalize="characters" />
 
-          <Escolha rotulo="Modelo" opcoes={MODELOS} valor={ficha.modelo} onChange={(v) => set('modelo', v)} />
-          <Escolha rotulo="Versão" opcoes={VERSOES} valor={ficha.versao} onChange={(v) => set('versao', v)} />
-          <Escolha rotulo="Cor" opcoes={CORES} valor={ficha.cor} onChange={(v) => set('cor', v)} />
-          <Rotulo>Acompanha</Rotulo>
+          <Escolha rotulo={tr('Modelo')} opcoes={MODELOS} valor={ficha.modelo} onChange={(v) => set('modelo', v)} />
+          <Escolha rotulo={tr('Versão')} opcoes={VERSOES} valor={ficha.versao} onChange={(v) => set('versao', v)} />
+          <Escolha rotulo={tr('Cor')} opcoes={CORES} valor={ficha.cor} onChange={(v) => set('cor', v)} />
+          <Rotulo>{tr('Acompanha')}</Rotulo>
           <ChipsMulti opcoes={ACOMPANHA} valores={ficha.acompanha ?? []} onChange={(v) => set('acompanha', v)} />
-          <Escolha rotulo="Aparelho liga?" opcoes={SIM_NAO} valor={simNao(ficha.liga)} onChange={(v) => set('liga', deSimNao(v))} />
-          <Escolha rotulo="Defeito?" opcoes={SIM_NAO} valor={simNao(ficha.defeito)} onChange={(v) => set('defeito', deSimNao(v))} />
-          <Escolha rotulo="Onde foi anunciado / encontrado" opcoes={ORIGENS} valor={ficha.origem} onChange={(v) => set('origem', v)} />
+          <Escolha rotulo={tr('Aparelho liga?')} opcoes={SIM_NAO} valor={simNao(ficha.liga)} onChange={(v) => set('liga', deSimNao(v))} />
+          <Escolha rotulo={tr('Defeito?')} opcoes={SIM_NAO} valor={simNao(ficha.defeito)} onChange={(v) => set('defeito', deSimNao(v))} />
+          <Escolha rotulo={tr('Onde foi anunciado / encontrado')} opcoes={ORIGENS} valor={ficha.origem} onChange={(v) => set('origem', v)} />
 
-          <Campo label="Estado do aparelho" value={ficha.estado ?? ''} onChangeText={(t) => set('estado', t)} multiline />
-          <Campo label="Serviço" value={ficha.servico ?? ''} onChangeText={(t) => set('servico', t)} multiline />
-          <Campo label="Final" value={ficha.final ?? ''} onChangeText={(t) => set('final', t)} />
-          <Campo label="Observações" value={ficha.observacoes ?? ''} onChangeText={(t) => set('observacoes', t)} multiline />
+          <Campo label={tr('Estado do aparelho')} value={ficha.estado ?? ''} onChangeText={(t) => set('estado', t)} multiline />
+          <Campo label={tr('Serviço')} value={ficha.servico ?? ''} onChangeText={(t) => set('servico', t)} multiline />
+          <Campo label={tr('Final')} value={ficha.final ?? ''} onChangeText={(t) => set('final', t)} />
+          <Campo label={tr('Observações')} value={ficha.observacoes ?? ''} onChangeText={(t) => set('observacoes', t)} multiline />
         </View>
       )}
     </Card>

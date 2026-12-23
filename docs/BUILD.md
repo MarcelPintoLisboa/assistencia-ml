@@ -1,16 +1,23 @@
-# Gerar instaladores (APK e IPA) pelo GitHub Actions
+# Gerar instaladores (APK, Windows e IPA) pelo GitHub Actions
 
-Workflow: `.github/workflows/build-instaladores.yml`
+| Workflow | O que faz |
+|---|---|
+| `build-instaladores.yml` | Gera o APK e o instalador do Windows, confere os dois e publica a Release |
+| `build-ios.yml` | Gera o IPA e anexa à Release. É separado: se os Macs do GitHub estiverem sem vaga, o APK e o Windows saem do mesmo jeito |
+| `verificar.yml` | Tipos, lint, número da versão, pacote do app e projeto nativo. Roda a cada push na `main` e em toda versão: se falhar, nada é publicado |
+| `repetir-falhas.yml` | Falha passageira (sem Mac disponível, rede): repete sozinho só o que falhou, até 3 tentativas |
+| `cache-android.yml` | Quando as bibliotecas mudam, prepara o cache que acelera o APK das próximas versões |
 
 ## Como rodar
 
-- **Manual:** GitHub → aba **Actions** → *Gerar instaladores (APK e IPA)* → **Run workflow**.
-  Os arquivos ficam em **Artifacts** no fim da execução (`android-apk` e `ios-ipa`).
-- **Por versão:** crie e envie uma tag — os arquivos também vão para uma **Release**:
-  A Release sai com o APK e o instalador do Windows; o IPA é anexado depois, porque o iPhone depende da fila de Macs do GitHub. Se só o iOS falhar, abra a execução e use **Re-run failed jobs**.
+- **Por versão:** aumente `expo.version` no `app.json`, faça o commit e envie a tag com o **mesmo número**:
   ```bash
-  git tag v1.0.0 && git push origin v1.0.0
+  git tag v1.0.0 && git push --atomic origin main v1.0.0
   ```
+  A Release só aparece quando o APK e o instalador do Windows estão prontos e conferidos. O IPA entra depois.
+- **Manual:** GitHub → aba **Actions** → escolha o workflow → **Run workflow**. Os arquivos ficam em **Artifacts** no fim da execução.
+
+Se o iOS falhar, **não cancele** nada: ele é repetido sozinho e não atrapalha os outros instaladores.
 
 Funciona **sem configurar nada**:
 
@@ -56,7 +63,7 @@ No portal developer.apple.com:
 | `IOS_PROVISION_PROFILE_BASE64` | arquivo `.mobileprovision` em base64 |
 | `IOS_TEAM_ID` | Team ID (10 caracteres, em Membership) |
 
-Ao rodar manualmente, escolha o tipo de IPA (`ad-hoc`, `app-store` ou `development`) — deve
+Ao rodar *Gerar instalador do iPhone (IPA)* manualmente, escolha o tipo de IPA (`ad-hoc`, `app-store` ou `development`) — deve
 corresponder ao tipo do provisioning profile.
 
 ## Versão
@@ -72,11 +79,11 @@ aumente também `android.versionCode` / `ios.buildNumber` a cada envio.
 4. **Assine com uma chave própria** (secrets `ANDROID_*` acima). APK assinado com a chave de debug pública é tratado com mais desconfiança pelo Play Protect.
 5. **Verificação de desenvolvedor (Brasil)**: o Google passou a exigir, em aparelhos certificados no Brasil, que apps instalados fora da Play Store sejam de desenvolvedores verificados. Se o aparelho bloquear por esse motivo, cadastre-se no Android Developer Console (há opção gratuita para distribuição limitada) ou instale pelo computador com `adb install assistencia-ml.apk`, que não passa por essa verificação.
 
-O `versionCode` é o número da execução do workflow, então cada APK novo instala por cima do anterior (desde que assinado com a mesma chave).
+O `versionCode` é o número da execução de `build-instaladores.yml` (por isso esse arquivo não pode ser renomeado), então cada APK novo instala por cima do anterior (desde que assinado com a mesma chave).
 
 ## Versão desktop (Windows)
 
-A pasta `desktop/` empacota a versão web do app com o [Electron](https://www.electronjs.org/) e gera um instalador `.exe`. O mesmo workflow dos instaladores gera o APK, o IPA e o `.exe` (job **Windows (instalador .exe)**). Com uma tag `v*`, o instalador também vai para a Release como `assistencia-ml-<versão>-windows.exe`.
+A pasta `desktop/` empacota a versão web do app com o [Electron](https://www.electronjs.org/) e gera um instalador `.exe`. O workflow `build-instaladores.yml` gera o APK e o `.exe` (job **Windows (instalador .exe)**). Com uma tag `v*`, o instalador também vai para a Release como `assistencia-ml-<versão>-windows.exe`.
 
 - Usa o mesmo login e os mesmos dados na nuvem que o celular.
 - Com a janela larga (900 px ou mais), o app usa o **layout desktop**: menu lateral fixo (com Administração e Configurações), listas em grade, Painel em duas colunas, Nova venda no formato de caixa (produtos à esquerda, carrinho à direita) e efeito de hover. Com a janela estreita, volta ao layout do celular.

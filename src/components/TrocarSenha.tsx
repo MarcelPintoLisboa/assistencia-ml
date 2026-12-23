@@ -1,11 +1,12 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useState } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, Text, View } from 'react-native';
 import { useAuth } from '../lib/auth';
 import { useConta } from '../lib/conta';
 import { mensagemErro } from '../lib/supabase';
-import { colors } from '../theme';
+import { colors, criarEstilos } from '../theme';
 import { Botao, Campo, Card } from './ui';
+import { tr } from '../lib/idioma';
 
 /**
  * Criação da senha pessoal. primeiroAcesso = tela obrigatória para quem ainda usa a senha
@@ -21,8 +22,8 @@ export function TrocarSenha({ primeiroAcesso, aoConcluir }: { primeiroAcesso?: b
 
   const salvar = async () => {
     setErro('');
-    if (senha.length < 6) return setErro('A senha precisa ter pelo menos 6 caracteres.');
-    if (senha !== repetir) return setErro('As duas senhas não são iguais.');
+    if (senha.length < 6) return setErro(tr('A senha precisa ter pelo menos 6 caracteres.'));
+    if (senha !== repetir) return setErro(tr('As duas senhas não são iguais.'));
     setEnviando(true);
     try {
       await definirSenha(senha);
@@ -41,23 +42,23 @@ export function TrocarSenha({ primeiroAcesso, aoConcluir }: { primeiroAcesso?: b
             <View style={st.icone}>
               <Ionicons name="key" size={38} color={colors.primary} />
             </View>
-            <Text style={st.titulo}>Crie a sua senha</Text>
+            <Text style={st.titulo}>{tr('Crie a sua senha')}</Text>
             <Text style={st.texto}>
-              Você entrou com a senha provisória enviada pelo administrador. Para continuar, crie uma senha só sua para {email}.
+              {tr('Você entrou com a senha provisória enviada pelo administrador. Para continuar, crie uma senha só sua para ')}{email}.
             </Text>
           </>
         )}
         <Card>
-          <Campo label="Nova senha" value={senha} onChangeText={setSenha} secureTextEntry autoCapitalize="none" placeholder="Mínimo de 6 caracteres" textContentType="newPassword" />
-          <Campo label="Repita a nova senha" value={repetir} onChangeText={setRepetir} secureTextEntry autoCapitalize="none" textContentType="newPassword" onSubmitEditing={salvar} />
+          <Campo label={tr('Nova senha')} value={senha} onChangeText={setSenha} secureTextEntry autoCapitalize="none" placeholder={tr('Mínimo de 6 caracteres')} textContentType="newPassword" />
+          <Campo label={tr('Repita a nova senha')} value={repetir} onChangeText={setRepetir} secureTextEntry autoCapitalize="none" textContentType="newPassword" onSubmitEditing={salvar} />
         </Card>
         {!!erro && <Text style={{ color: colors.critical, fontWeight: '600', marginTop: 14 }}>{erro}</Text>}
         {enviando ? (
           <ActivityIndicator color={colors.primary} style={{ marginTop: 24 }} />
         ) : (
           <View style={{ gap: 10, marginTop: 20 }}>
-            <Botao label="Salvar senha" icon="checkmark" onPress={salvar} />
-            {primeiroAcesso && <Botao label="Sair da conta" variante="secundario" icon="log-out-outline" onPress={sair} />}
+            <Botao label={tr('Salvar senha')} icon="checkmark" onPress={salvar} />
+            {primeiroAcesso && <Botao label={tr('Sair da conta')} variante="secundario" icon="log-out-outline" onPress={sair} />}
           </View>
         )}
       </ScrollView>
@@ -65,7 +66,7 @@ export function TrocarSenha({ primeiroAcesso, aoConcluir }: { primeiroAcesso?: b
   );
 }
 
-const st = StyleSheet.create({
+const st = criarEstilos(() => ({
   scroll: { flexGrow: 1, padding: 20 },
   icone: {
     width: 80, height: 80, borderRadius: 40, alignItems: 'center', justifyContent: 'center', alignSelf: 'center',
@@ -73,4 +74,4 @@ const st = StyleSheet.create({
   },
   titulo: { color: colors.text, fontSize: 22, fontWeight: '800', textAlign: 'center' },
   texto: { color: colors.textSec, textAlign: 'center', marginTop: 8, marginBottom: 20, lineHeight: 21 },
-});
+}));

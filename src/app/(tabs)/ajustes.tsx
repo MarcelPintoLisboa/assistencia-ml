@@ -1,12 +1,15 @@
 import { Ionicons } from '@expo/vector-icons';
 import Constants from 'expo-constants';
 import { Image } from 'expo-image';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
+import { type ComponentRef, useEffect, useRef } from 'react';
+import { AparenciaIdioma } from '../../components/AparenciaIdioma';
 import { ArteGamer } from '../../components/ArteGamer';
 import * as Linking from 'expo-linking';
-import { Alert, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { celularFormatado, CONTATO, LINKS } from '../../lib/contato';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { estaAtrasada } from '../../components/Itens';
 import { LogoEmpresa } from '../../components/LogoEmpresa';
 import { OpcaoBiometria } from '../../components/OpcaoBiometria';
 import { Botao, Card, Titulo } from '../../components/ui';
@@ -15,7 +18,8 @@ import { useConta } from '../../lib/conta';
 import { useDesktop } from '../../lib/desktop';
 import { useDados } from '../../lib/store';
 import { useAuth } from '../../lib/auth';
-import { colors, radius } from '../../theme';
+import { colors, criarEstilos, radius } from '../../theme';
+import { tr } from '../../lib/idioma';
 
 function confirmar(titulo: string, msg: string, acao: () => void) {
   if (Platform.OS === 'web') {
@@ -23,8 +27,8 @@ function confirmar(titulo: string, msg: string, acao: () => void) {
     return;
   }
   Alert.alert(titulo, msg, [
-    { text: 'Cancelar', style: 'cancel' },
-    { text: 'Confirmar', style: 'destructive', onPress: acao },
+    { text: tr('Cancelar'), style: 'cancel' },
+    { text: tr('Confirmar'), style: 'destructive', onPress: acao },
   ]);
 }
 
@@ -32,13 +36,27 @@ export default function Ajustes() {
   const insets = useSafeAreaInsets();
   const desktop = useDesktop();
   const m = desktop ? 28 : 16;
-  const { clientes, tipos, ordens, agendamentos, loja, ehAdmin } = useDados();
+  const { clientes, produtos, tipos, ordens, agendamentos, loja, ehAdmin } = useDados();
   const { user, sair } = useAuth();
   const { equipeDisponivel, ehAdminGeral, empresa, empresas } = useConta();
+  const abertas = ordens.filter((o) => !['entregue', 'cancelado'].includes(o.status)).length;
+  const contarOs = (n: number) => (n === 1 ? tr('1 ordem') : tr('{0} ordens', n));
+
+  // botão de contatos do Painel: abre esta tela já rolada até eles (contatos muda a cada toque)
+  const { contatos } = useLocalSearchParams<{ contatos?: string }>();
+  const rolagem = useRef<ComponentRef<typeof ScrollView>>(null);
+  const yContatos = useRef<number | null>(null);
+  const atendido = useRef<string | undefined>(undefined);
+  const irAosContatos = () => {
+    if (!contatos || atendido.current === contatos || yContatos.current === null) return;
+    atendido.current = contatos;
+    rolagem.current?.scrollTo({ y: yContatos.current, animated: false });
+  };
+  useEffect(irAosContatos);
 
   return (
-    <ScrollView contentContainerStyle={{ paddingTop: desktop ? 24 : insets.top + 12, paddingHorizontal: m, paddingBottom: 40, ...(desktop && { maxWidth: 900 }) }}>
-      <Text style={st.h1}>Menu</Text>
+    <ScrollView ref={rolagem} contentContainerStyle={{ paddingTop: desktop ? 24 : insets.top + 12, paddingHorizontal: m, paddingBottom: 40, ...(desktop && { maxWidth: 900 }) }}>
+      <Text style={st.h1}>{desktop ? tr('Configurações') : tr('Menu')}</Text>
 
       <View style={st.banner}>
         <ArteGamer />
@@ -51,127 +69,155 @@ export default function Ajustes() {
         </View>
       </View>
 
+      {desktop && <AparenciaIdioma />}
+
       {empresas.length > 1 && (
         <Card style={{ paddingVertical: 4, marginTop: 12 }}>
           <ItemMenu
             icon="swap-horizontal"
-            titulo="Trocar de empresa"
-            desc={`Aberta: ${loja.nome || empresa} · ${empresas.length} empresas`}
+            titulo={tr('Trocar de empresa')}
+            desc={tr('Aberta: {0} · {1} empresas', loja.nome || empresa, empresas.length)}
             onPress={() => router.push('/trocar-empresa')}
           />
         </Card>
       )}
 
-      <Titulo>Contatos</Titulo>
-      <Card style={{ paddingVertical: 4 }}>
-        <View style={st.perfil}>
-          <Image
-            source={require('../../../assets/perfil.png')}
-            style={st.foto}
-            contentFit="cover"
-            contentPosition={{ top: '20%' }}
-            accessibilityLabel="Foto de Marcel Lisboa"
-          />
-          <View style={{ flex: 1 }}>
-            <Text style={st.perfilNome}>Marcel Lisboa</Text>
-            <Text style={st.perfilCargo}>Técnico responsável · Drones & Video Games</Text>
-          </View>
-        </View>
-        <ItemContato borda icon="logo-instagram" cor="#E1306C" titulo="Instagram" valor={`@${CONTATO.instagram}`} url={LINKS.instagram} />
-        <ItemContato icon="logo-whatsapp" cor="#25D366" titulo="WhatsApp" valor={celularFormatado()} url={LINKS.whatsapp} borda />
-        <ItemContato icon="call" cor={colors.primary} titulo="Celular" valor={celularFormatado()} url={LINKS.telefone} borda />
-        <ItemContato icon="mail" cor="#60A5FA" titulo="E-mail" valor={CONTATO.email} url={LINKS.email} borda />
-      </Card>
-
-      <Titulo>Gestão</Titulo>
-      <Card style={{ paddingVertical: 4 }}>
-        <ItemMenu icon="people-outline" titulo="Clientes" desc={`${clientes.length} cadastrados`} onPress={() => router.push('/clientes')} />
-        <ItemMenu icon="albums-outline" titulo="Tipos de produto" desc={`${tipos.length} cadastrados`} onPress={() => router.push('/produtos/tipos')} borda />
-        <ItemMenu icon="bar-chart-outline" titulo="Indicadores de produtos" desc="Estoque, vendas e filtros por tipo, condição, marca…" onPress={() => router.push('/produtos/indicadores')} borda />
-        {ehAdmin && (
-          <>
-            <ItemMenu icon="stats-chart-outline" titulo="Indicadores de vendas" desc="Faturamento, lucro e mais vendidos" onPress={() => router.push('/admin')} borda />
-            <ItemMenu icon="pricetags-outline" titulo="Modelos de etiqueta" desc="Imagem de fundo, cores e tamanho" onPress={() => router.push('/etiquetas')} borda />
-          </>
-        )}
-      </Card>
-
-      {ehAdmin && (
+      {/* no computador estes atalhos ficam no menu lateral */}
+      {!desktop && (
         <>
-          <Titulo>Configurações (administrador)</Titulo>
+          <Titulo>{tr('Ordens de serviço')}</Titulo>
           <Card style={{ paddingVertical: 4 }}>
-            <ItemMenu icon="storefront-outline" titulo="Minha empresa: nome, slogan e logo" desc="Vale para o menu, documentos, relatórios e etiquetas" onPress={() => router.push('/loja')} />
-            <ItemMenu
-              icon="person-add-outline"
-              titulo="Usuários"
-              desc={equipeDisponivel ? ehAdminGeral ? 'Cadastrar usuários em qualquer empresa' : 'Cadastrar usuários da sua empresa' : 'Requer o script de equipe no Supabase'}
-              onPress={() => router.push('/usuarios')}
-              borda
-            />
-            {ehAdminGeral && (
-              <ItemMenu
-                icon="business-outline"
-                titulo="Empresas"
-                desc="Criar, editar, excluir e ver os usuários de cada uma"
-                onPress={() => router.push('/empresas')}
-                borda
-              />
+            <ItemMenu icon="add-circle-outline" titulo={tr('Nova OS')} desc={tr('Registrar a entrada de um equipamento')} onPress={() => router.push('/ordem/nova')} />
+            <ItemMenu icon="folder-open-outline" titulo={tr('Em aberto')} desc={contarOs(abertas)} onPress={() => router.push({ pathname: '/ordens', params: { filtro: 'abertas' } })} borda />
+            <ItemMenu icon="alert-circle-outline" titulo={tr('Atrasadas')} desc={contarOs(ordens.filter(estaAtrasada).length)} onPress={() => router.push({ pathname: '/ordens', params: { filtro: 'atrasadas' } })} borda />
+            <ItemMenu icon="checkmark-done-outline" titulo={tr('Prontas para retirada')} desc={contarOs(ordens.filter((o) => o.status === 'pronto').length)} onPress={() => router.push({ pathname: '/ordens', params: { filtro: 'pronto' } })} borda />
+            {ehAdmin && (
+              <ItemMenu icon="pricetags-outline" titulo={tr('Modelos de etiqueta')} desc={tr('Imagem de fundo, cores e tamanho')} onPress={() => router.push('/etiquetas')} borda />
             )}
           </Card>
+
+          <Titulo>{tr('Vendas')}</Titulo>
+          <Card style={{ paddingVertical: 4 }}>
+            <ItemMenu icon="cart-outline" titulo={tr('Nova venda')} desc={tr('Vender produtos do estoque')} onPress={() => router.push('/venda/nova')} />
+            <ItemMenu icon="receipt-outline" titulo={tr('Vendas realizadas')} desc={tr('Consultar, imprimir e cancelar')} onPress={() => router.push('/vendas')} borda />
+            {ehAdmin && (
+              <ItemMenu icon="stats-chart-outline" titulo={tr('Indicadores de vendas')} desc={tr('Faturamento, lucro e mais vendidos')} onPress={() => router.push('/admin')} borda />
+            )}
+            <ItemMenu icon="bar-chart-outline" titulo={tr('Indicadores de produtos')} desc={tr('Estoque, vendas e filtros por tipo, condição, marca…')} onPress={() => router.push('/produtos/indicadores')} borda />
+          </Card>
+
+          <Titulo>{tr('Cadastros')}</Titulo>
+          <Card style={{ paddingVertical: 4 }}>
+            <ItemMenu icon="cube-outline" titulo={tr('Produtos')} desc={tr('{0} cadastrados', produtos.filter((p) => !p.excluido).length)} onPress={() => router.push('/produtos')} />
+            <ItemMenu icon="people-outline" titulo={tr('Clientes')} desc={tr('{0} cadastrados', clientes.length)} onPress={() => router.push('/clientes')} borda />
+            <ItemMenu icon="pricetag-outline" titulo={tr('Tipos de produto')} desc={tr('{0} cadastrados', tipos.length)} onPress={() => router.push('/produtos/tipos')} borda />
+          </Card>
+
+          {ehAdmin && (
+            <>
+              <Titulo>{tr('Administração')}</Titulo>
+              <Card style={{ paddingVertical: 4 }}>
+                <ItemMenu icon="storefront-outline" titulo={tr('Minha empresa')} desc={tr('Nome, slogan, logo e textos dos documentos')} onPress={() => router.push('/loja')} />
+              </Card>
+
+              <Titulo>{tr('Cadastro admin')}</Titulo>
+              <Card style={{ paddingVertical: 4 }}>
+                <ItemMenu
+                  icon="person-add-outline"
+                  titulo={tr('Usuários')}
+                  desc={equipeDisponivel ? ehAdminGeral ? tr('Cadastrar usuários em qualquer empresa') : tr('Cadastrar usuários da sua empresa') : tr('Requer o script de equipe no Supabase')}
+                  onPress={() => router.push('/usuarios')}
+                />
+                {ehAdminGeral && (
+                  <ItemMenu
+                    icon="business-outline"
+                    titulo={tr('Empresas')}
+                    desc={tr('Criar, editar, excluir e ver os usuários de cada uma')}
+                    onPress={() => router.push('/empresas')}
+                    borda
+                  />
+                )}
+              </Card>
+            </>
+          )}
         </>
       )}
 
-      <Titulo>Seus dados</Titulo>
+      {!desktop && <AparenciaIdioma />}
+
+      <View onLayout={(e) => { yContatos.current = e.nativeEvent.layout.y; irAosContatos(); }}>
+        <Titulo>{tr('Contatos')}</Titulo>
+        <Card style={{ paddingVertical: 4 }}>
+          <View style={st.perfil}>
+            <Image
+              source={require('../../../assets/perfil.png')}
+              style={st.foto}
+              contentFit="cover"
+              contentPosition={{ top: '20%' }}
+              accessibilityLabel={tr('Foto de Marcel Lisboa')}
+            />
+            <View style={{ flex: 1 }}>
+              <Text style={st.perfilNome}>Marcel Lisboa</Text>
+              <Text style={st.perfilCargo}>{tr('Técnico responsável · Drones & Video Games')}</Text>
+            </View>
+          </View>
+          <ItemContato borda icon="logo-instagram" cor="#E1306C" titulo="Instagram" valor={`@${CONTATO.instagram}`} url={LINKS.instagram} />
+          <ItemContato icon="logo-whatsapp" cor="#25D366" titulo="WhatsApp" valor={celularFormatado()} url={LINKS.whatsapp} borda />
+          <ItemContato icon="call" cor={colors.primary} titulo={tr('Celular')} valor={celularFormatado()} url={LINKS.telefone} borda />
+          <ItemContato icon="mail" cor={colors.info} titulo={tr('E-mail')} valor={CONTATO.email} url={LINKS.email} borda />
+        </Card>
+      </View>
+
+      <Titulo>{tr('Seus dados')}</Titulo>
       <Card style={{ flexDirection: 'row', justifyContent: 'space-around' }}>
-        <Num n={ordens.length} label="Ordens" />
-        <Num n={clientes.length} label="Clientes" />
-        <Num n={agendamentos.length} label="Agendamentos" />
+        <Num n={ordens.length} label={tr('Ordens')} />
+        <Num n={clientes.length} label={tr('Clientes')} />
+        <Num n={agendamentos.length} label={tr('Agendamentos')} />
       </Card>
 
-      <Titulo>Lembretes</Titulo>
+      <Titulo>{tr('Lembretes')}</Titulo>
       <Card style={{ gap: 12 }}>
         <View style={{ flexDirection: 'row', gap: 10 }}>
           <Ionicons name="notifications-outline" size={20} color={colors.primary} />
           <Text style={{ color: colors.textSec, flex: 1, lineHeight: 20 }}>
-            O app avisa antes de cada agendamento (no horário que você escolher) e às 8h do dia da previsão de entrega
-            de cada OS.
+            {tr('O app avisa antes de cada agendamento (no horário que você escolher) e às 8h do dia da previsão de entrega de cada OS.')}
           </Text>
         </View>
         <Botao
-          label="Permitir notificações"
+          label={tr('Permitir notificações')}
           variante="secundario"
           icon="notifications"
           onPress={async () => {
             const ok = await prepararNotificacoes();
-            Alert.alert(ok ? 'Tudo certo!' : 'Notificações bloqueadas', ok ? 'Os lembretes estão ativos.' : 'Ative as notificações do app nas configurações do aparelho.');
+            Alert.alert(ok ? tr('Tudo certo!') : tr('Notificações bloqueadas'), ok ? tr('Os lembretes estão ativos.') : tr('Ative as notificações do app nas configurações do aparelho.'));
           }}
         />
       </Card>
 
       <OpcaoBiometria />
 
-      <Titulo>Conta</Titulo>
+      <Titulo>{tr('Conta')}</Titulo>
       <Card style={{ gap: 10 }}>
-        <Text style={{ color: colors.textSec, fontSize: 12 }}>Conectado como</Text>
+        <Text style={{ color: colors.textSec, fontSize: 12 }}>{tr('Conectado como')}</Text>
         <Text style={{ color: colors.text, fontSize: 15, fontWeight: '700' }}>{user?.email}</Text>
         <Text style={{ color: ehAdmin ? colors.primary : colors.textSec, fontWeight: '700' }}>
-          {ehAdminGeral ? 'Administrador geral' : ehAdmin ? 'Administrador' : 'Usuário'}
+          {ehAdminGeral ? tr('Administrador geral') : ehAdmin ? tr('Administrador') : tr('Usuário')}
           {empresa ? ` · ${empresa}` : ''}
         </Text>
-        <Botao label="Trocar senha" variante="secundario" icon="key-outline" onPress={() => router.push('/senha')} />
+        <Botao label={tr('Trocar senha')} variante="secundario" icon="key-outline" onPress={() => router.push('/senha')} />
         <Text style={st.nota}>
-          Seus dados ficam salvos na nuvem. Entre com a mesma conta em outro aparelho para ver os mesmos clientes, ordens e vendas.
+          {tr('Seus dados ficam salvos na nuvem. Entre com a mesma conta em outro aparelho para ver os mesmos clientes, ordens e vendas.')}
         </Text>
         <Botao
-          label="Sair da conta"
+          label={tr('Sair da conta')}
           variante="perigo"
           icon="log-out-outline"
-          onPress={() => confirmar('Sair da conta', 'Seus dados continuam salvos na nuvem. Para ver de novo, é só entrar.', sair)}
+          onPress={() => confirmar(tr('Sair da conta'), tr('Seus dados continuam salvos na nuvem. Para ver de novo, é só entrar.'), sair)}
         />
       </Card>
 
       <Text style={[st.nota, { textAlign: 'center', marginTop: 24 }]}>
-        Versão {Constants.expoConfig?.version ?? '1.0.0'}
+        {tr('Versão ')}{Constants.expoConfig?.version ?? '1.0.0'}
       </Text>
     </ScrollView>
   );
@@ -224,7 +270,7 @@ function Num({ n, label }: { n: number; label: string }) {
   );
 }
 
-const st = StyleSheet.create({
+const st = criarEstilos(() => ({
   h1: { color: colors.text, fontSize: 26, fontWeight: '800', marginBottom: 12 },
   banner: { height: 170, borderRadius: radius.lg, overflow: 'hidden', justifyContent: 'flex-end', padding: 16, borderWidth: 1, borderColor: colors.primary + '55' },
   bannerTitulo: { color: colors.text, fontSize: 22, fontWeight: '800' },
@@ -237,4 +283,4 @@ const st = StyleSheet.create({
   contato: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 },
   contatoBorda: { borderTopWidth: 1, borderTopColor: colors.border },
   contatoIcone: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-});
+}));

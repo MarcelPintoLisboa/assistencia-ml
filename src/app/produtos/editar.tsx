@@ -10,6 +10,7 @@ import { escolherImagem } from '../../lib/imagens';
 import { useDados } from '../../lib/store';
 import type { FichaEntrada } from '../../lib/types';
 import { colors } from '../../theme';
+import { tr } from '../../lib/idioma';
 
 const valorTxt = (n: number | undefined) => (n ? fmtMoeda(n).replace('R$ ', '') : '');
 
@@ -41,7 +42,7 @@ export default function EditarProduto() {
       const img = await escolherImagem(1080);
       if (img) setFoto(img);
     } catch {
-      Alert.alert('Ops', 'Não foi possível abrir a galeria.');
+      Alert.alert(tr('Ops'), tr('Não foi possível abrir a galeria.'));
     }
   };
 
@@ -53,11 +54,11 @@ export default function EditarProduto() {
   /** Grava o produto; devolve o id (ou null se faltou algo). */
   const gravar = async () => {
     if (!nome.trim()) {
-      Alert.alert('Atenção', 'Informe o nome do produto.');
+      Alert.alert(tr('Atenção'), tr('Informe o nome do produto.'));
       return null;
     }
     if (!condicao) {
-      Alert.alert('Atenção', 'Escolha se o produto é novo ou usado.');
+      Alert.alert(tr('Atenção'), tr('Escolha se o produto é novo ou usado.'));
       return null;
     }
     // ficha vazia: não envia nada (ou limpa, se o produto já tinha uma)
@@ -66,7 +67,7 @@ export default function EditarProduto() {
     const fotoFinal = foto ?? (p?.foto ? null : undefined);
     const modeloFinal = modelo.trim() || (p?.modelo ? '' : undefined);
     if (celular.trim() && !numeroWhatsapp(celular)) {
-      Alert.alert('Atenção', 'Celular inválido. Use DDD + número, ex.: (81) 98888-7777.');
+      Alert.alert(tr('Atenção'), tr('Celular inválido. Use DDD + número, ex.: (81) 98888-7777.'));
       return null;
     }
     const celularFinal = celular.trim() || (p?.celular ? '' : undefined);
@@ -108,15 +109,15 @@ export default function EditarProduto() {
         await removerProduto(p!.id);
         router.back();
       } catch (err) {
-        Alert.alert('Não foi possível excluir', String((err as Error).message));
+        Alert.alert(tr('Não foi possível excluir'), String((err as Error).message));
       }
     };
     if (Platform.OS === 'web') {
-      if (globalThis.confirm?.('Excluir este produto?')) fazer();
+      if (globalThis.confirm?.(tr('Excluir este produto?'))) fazer();
     } else {
-      Alert.alert('Excluir produto', 'O produto sai das listas e não pode mais ser vendido. O histórico de vendas é mantido.', [
-        { text: 'Cancelar', style: 'cancel' },
-        { text: 'Excluir', style: 'destructive', onPress: fazer },
+      Alert.alert(tr('Excluir produto'), tr('O produto sai das listas e não pode mais ser vendido. O histórico de vendas é mantido.'), [
+        { text: tr('Cancelar'), style: 'cancel' },
+        { text: tr('Excluir'), style: 'destructive', onPress: fazer },
       ]);
     }
   };
@@ -130,25 +131,25 @@ export default function EditarProduto() {
 
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <Stack.Screen options={{ title: p ? 'Editar produto' : 'Novo produto' }} />
+      <Stack.Screen options={{ title: p ? tr('Editar produto') : tr('Novo produto') }} />
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
         <Card>
-          <Rotulo>Foto do produto (opcional)</Rotulo>
+          <Rotulo>{tr('Foto do produto (opcional)')}</Rotulo>
           {foto ? (
             <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center', marginBottom: 14 }}>
               <Image source={{ uri: foto }} style={{ width: 96, height: 96, borderRadius: 12, backgroundColor: '#fff' }} contentFit="contain" />
               <View style={{ flex: 1, gap: 8 }}>
-                <Botao label="Trocar foto" variante="secundario" icon="image-outline" onPress={pegarFoto} />
-                <Botao label="Remover" variante="perigo" icon="trash-outline" onPress={() => setFoto(null)} />
+                <Botao label={tr('Trocar foto')} variante="secundario" icon="image-outline" onPress={pegarFoto} />
+                <Botao label={tr('Remover')} variante="perigo" icon="trash-outline" onPress={() => setFoto(null)} />
               </View>
             </View>
           ) : (
-            <Botao label="Adicionar foto" variante="secundario" icon="camera-outline" onPress={pegarFoto} style={{ marginBottom: 14 }} />
+            <Botao label={tr('Adicionar foto')} variante="secundario" icon="camera-outline" onPress={pegarFoto} style={{ marginBottom: 14 }} />
           )}
           <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-            <Rotulo>Tipo</Rotulo>
+            <Rotulo>{tr('Tipo')}</Rotulo>
             <Text onPress={() => router.push('/produtos/tipos')} accessibilityRole="link" style={{ color: colors.primary, fontSize: 13, fontWeight: '600' }}>
-              + Cadastrar tipo
+              {tr('+ Cadastrar tipo')}
             </Text>
           </View>
           <Chips
@@ -156,65 +157,65 @@ export default function EditarProduto() {
             valor={categoria}
             onChange={setCategoria}
           />
-          <Rotulo>Condição *</Rotulo>
+          <Rotulo>{tr('Condição *')}</Rotulo>
           <Chips<'novo' | 'usado' | ''>
             opcoes={[
-              { value: 'novo', label: 'Novo', color: colors.good },
-              { value: 'usado', label: 'Usado / seminovo', color: colors.seriesOut },
+              { value: 'novo', label: tr('Novo'), color: colors.good },
+              { value: 'usado', label: tr('Usado / seminovo'), color: colors.seriesOut },
             ]}
             valor={condicao ?? ''}
             onChange={(v) => setCondicao(v || undefined)}
           />
           <Text style={{ color: condicao ? colors.textSec : colors.warning, fontSize: 12, marginTop: -4, marginBottom: 12 }}>
-            {!condicao ? 'Obrigatório: escolha se o produto é novo ou usado.' : usado ? 'Garantia de 90 dias na venda.' : 'Produto novo, na garantia padrão.'}
+            {!condicao ? tr('Obrigatório: escolha se o produto é novo ou usado.') : usado ? tr('Garantia de 90 dias na venda.') : tr('Produto novo, na garantia padrão.')}
           </Text>
-          <Campo label="Nome *" value={nome} onChangeText={setNome} placeholder="Ex.: DJI Mini 4 Pro Fly More" />
+          <Campo label={tr('Nome *')} value={nome} onChangeText={setNome} placeholder={tr('Ex.: DJI Mini 4 Pro Fly More')} />
           <View style={{ flexDirection: 'row', gap: 10 }}>
             <View style={{ flex: 1 }}>
-              <Campo label="Marca" value={marca} onChangeText={setMarca} />
+              <Campo label={tr('Marca')} value={marca} onChangeText={setMarca} />
             </View>
             <View style={{ flex: 1 }}>
-              <Campo label="Modelo" value={modelo} onChangeText={setModelo} placeholder="Ex.: PS5 Slim" />
+              <Campo label={tr('Modelo')} value={modelo} onChangeText={setModelo} placeholder={tr('Ex.: PS5 Slim')} />
             </View>
           </View>
-          <Campo label="SKU / código" value={sku} onChangeText={setSku} autoCapitalize="characters" />
+          <Campo label={tr('SKU / código')} value={sku} onChangeText={setSku} autoCapitalize="characters" />
           <Campo
-            label="Celular para contato (WhatsApp)"
+            label={tr('Celular para contato (WhatsApp)')}
             value={celular}
             onChangeText={setCelular}
             keyboardType="phone-pad"
-            placeholder={loja.telefone ? `Vazio = ${loja.telefone} (da loja)` : '(00) 00000-0000'}
+            placeholder={loja.telefone ? tr('Vazio = {0} (da loja)', loja.telefone) : '(00) 00000-0000'}
           />
           <View style={{ flexDirection: 'row', gap: 10 }}>
             {podeVerCusto && (
               <View style={{ flex: 1 }}>
-                <Campo label="Custo (R$)" value={custo} onChangeText={setCusto} keyboardType="decimal-pad" />
+                <Campo label={tr('Custo (R$)')} value={custo} onChangeText={setCusto} keyboardType="decimal-pad" />
               </View>
             )}
             <View style={{ flex: 1 }}>
-              <Campo label="Preço de venda (R$)" value={preco} onChangeText={setPreco} keyboardType="decimal-pad" />
+              <Campo label={tr('Preço de venda (R$)')} value={preco} onChangeText={setPreco} keyboardType="decimal-pad" />
             </View>
           </View>
           {podeVerCusto && nPreco > 0 && (
             <Text style={{ color: colors.textSec, marginBottom: 12 }}>
-              Margem: {fmtMoeda(nPreco - nCusto)} ({Math.round(((nPreco - nCusto) / nPreco) * 100)}%)
+              {tr('Margem: ')}{fmtMoeda(nPreco - nCusto)} ({Math.round(((nPreco - nCusto) / nPreco) * 100)}%)
             </Text>
           )}
           <View style={{ flexDirection: 'row', gap: 10 }}>
             <View style={{ flex: 1 }}>
-              <Campo label="Estoque atual" value={estoque} onChangeText={setEstoque} keyboardType="number-pad" />
+              <Campo label={tr('Estoque atual')} value={estoque} onChangeText={setEstoque} keyboardType="number-pad" />
             </View>
             <View style={{ flex: 1 }}>
-              <Campo label="Avisar abaixo de" value={minimo} onChangeText={setMinimo} keyboardType="number-pad" />
+              <Campo label={tr('Avisar abaixo de')} value={minimo} onChangeText={setMinimo} keyboardType="number-pad" />
             </View>
           </View>
-          {toggle('Produto 3D (impressão 3D)', produto3d, setProduto3d)}
-          {toggle('Disponível para venda', ativo, setAtivo)}
+          {toggle(tr('Produto 3D (impressão 3D)'), produto3d, setProduto3d)}
+          {toggle(tr('Disponível para venda'), ativo, setAtivo)}
         </Card>
         <FichaEntradaForm ficha={ficha} onChange={setFicha} abertaInicial={!!p?.ficha} />
-        <Botao label="Salvar produto" icon="checkmark" onPress={salvar} style={{ marginTop: 20 }} />
-        <Botao label="Publicar no story do Instagram" variante="secundario" icon="logo-instagram" onPress={abrirStory} style={{ marginTop: 10 }} />
-        {p && ehAdmin && <Botao label="Excluir produto" variante="perigo" icon="trash-outline" onPress={excluir} style={{ marginTop: 10 }} />}
+        <Botao label={tr('Salvar produto')} icon="checkmark" onPress={salvar} style={{ marginTop: 20 }} />
+        <Botao label={tr('Publicar no story do Instagram')} variante="secundario" icon="logo-instagram" onPress={abrirStory} style={{ marginTop: 10 }} />
+        {p && ehAdmin && <Botao label={tr('Excluir produto')} variante="perigo" icon="trash-outline" onPress={excluir} style={{ marginTop: 10 }} />}
       </ScrollView>
     </KeyboardAvoidingView>
   );

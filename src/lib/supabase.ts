@@ -7,6 +7,7 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { AppState, Platform } from 'react-native';
 import { fetchDaEmpresa } from './empresaAtiva';
 import { fetchComRenovacao } from './sessao';
+import { tr } from './idioma';
 
 export const SUPABASE_URL = 'https://eoowbybfrbmjxcjfniuu.supabase.co';
 export const SUPABASE_ANON_KEY = 'sb_publishable_n5kj7FP4nEklOtYOt5GgKw_GpRUXs_t';
@@ -29,14 +30,19 @@ if (Platform.OS !== 'web') {
   });
 }
 
-/** Título da tela de erro, a partir do texto devolvido por mensagemErro. */
-export const tituloErro = (texto: string) =>
-  texto.startsWith('Sem conexão') ? 'Sem conexão' : texto.startsWith('Sua sessão expirou') ? 'Sessão expirada' : 'Não foi possível carregar';
+const SEM_CONEXAO = 'Sem conexão com a internet. Verifique a rede e tente de novo.';
+const SESSAO_EXPIRADA = 'Sua sessão expirou. Entre novamente.';
 
-// Mensagem amigável para erros de rede / banco
-export function mensagemErro(e: unknown): string {
+/** Título da tela de erro (em português), a partir do texto devolvido por mensagemErro. */
+export const tituloErro = (texto: string) =>
+  texto === tr(SEM_CONEXAO) ? 'Sem conexão' : texto === tr(SESSAO_EXPIRADA) ? 'Sessão expirada' : 'Não foi possível carregar';
+
+/** Mensagem amigável para erros de rede / banco, no idioma do usuário. */
+export const mensagemErro = (e: unknown) => tr(explicarErro(e));
+
+function explicarErro(e: unknown): string {
   const msg = String((e as { message?: string })?.message || e || '');
-  if (/network|fetch|timeout|internet/i.test(msg)) return 'Sem conexão com a internet. Verifique a rede e tente de novo.';
+  if (/network|fetch|timeout|internet/i.test(msg)) return SEM_CONEXAO;
   if (/Invalid login credentials/i.test(msg)) return 'E-mail ou senha incorretos.';
   if (/Database error (granting|querying)/i.test(msg)) return 'O servidor recusou o login por um erro no banco de dados. Tente de novo; se continuar, fale com a ML Softwares.';
   if (/banned/i.test(msg)) return 'Sua conta foi desativada. Fale com a ML Softwares: (81) 98805-5220.';
@@ -46,6 +52,6 @@ export function mensagemErro(e: unknown): string {
   if (/User already registered/i.test(msg)) return 'Já existe uma conta com este e-mail. Use "Entrar".';
   if (/Password should be at least/i.test(msg)) return 'A senha precisa ter pelo menos 6 caracteres.';
   if (/duplicate key/i.test(msg)) return 'Outro aparelho salvou um registro com o mesmo número. Os dados foram recarregados; tente de novo.';
-  if (/JWT|session|not authenticated/i.test(msg)) return 'Sua sessão expirou. Entre novamente.';
+  if (/JWT|session|not authenticated/i.test(msg)) return SESSAO_EXPIRADA;
   return msg || 'Erro inesperado.';
 }

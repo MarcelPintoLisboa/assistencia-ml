@@ -1,10 +1,13 @@
 import { Ionicons } from '@expo/vector-icons';
 import type { ColorValue } from 'react-native';
+import { Fragment } from 'react';
 import { Tabs } from 'expo-router/tabs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useDeitado, useDesktop } from '../../lib/desktop';
+import { usePreferencias } from '../../lib/preferencias';
 import { useDados } from '../../lib/store';
 import { colors } from '../../theme';
+import { tr } from '../../lib/idioma';
 
 type IconName = keyof typeof Ionicons.glyphMap;
 
@@ -15,6 +18,7 @@ const icone = (nome: IconName, ativo: IconName) =>
 
 export default function TabsLayout() {
   const { agendamentos } = useDados();
+  const { versao } = usePreferencias();
   const desktop = useDesktop();
   const deitado = useDeitado();
   const insets = useSafeAreaInsets();
@@ -23,6 +27,8 @@ export default function TabsLayout() {
 
   return (
     <Tabs
+      // tema ou idioma mudou: redesenha as telas sem sair da aba atual
+      screenLayout={({ children }) => <Fragment key={versao}>{children}</Fragment>}
       screenOptions={{
         headerShown: false,
         tabBarActiveTintColor: colors.primary,
@@ -30,25 +36,25 @@ export default function TabsLayout() {
         // no desktop a navegação fica no menu lateral
         tabBarStyle: desktop
           ? { display: 'none' }
-          : { backgroundColor: '#03050C', borderTopColor: colors.primary + '55', borderTopWidth: 1, ...(!deitado && { height: 56 + insets.bottom }) },
+          : { backgroundColor: colors.barra, borderTopColor: colors.primary + '55', borderTopWidth: 1, ...(!deitado && { height: 56 + insets.bottom }) },
         tabBarLabelStyle: { fontSize: 10, fontWeight: '700' },
         sceneStyle: { backgroundColor: colors.bg, paddingLeft: insets.left, paddingRight: insets.right },
       }}
     >
-      <Tabs.Screen name="index" options={{ title: 'Painel', tabBarIcon: icone('speedometer-outline', 'speedometer') }} />
-      <Tabs.Screen name="ordens" options={{ title: 'Ordens', tabBarIcon: icone('construct-outline', 'construct') }} />
-      <Tabs.Screen name="vendas" options={{ title: 'Vendas', tabBarIcon: icone('cart-outline', 'cart') }} />
-      <Tabs.Screen name="produtos" options={{ title: 'Produtos', tabBarIcon: icone('cube-outline', 'cube') }} />
+      <Tabs.Screen name="index" options={{ title: tr('Painel'), tabBarIcon: icone('speedometer-outline', 'speedometer') }} />
+      <Tabs.Screen name="ordens" options={{ title: tr('Ordens'), tabBarIcon: icone('construct-outline', 'construct') }} />
+      <Tabs.Screen name="vendas" options={{ title: tr('Vendas'), tabBarIcon: icone('cart-outline', 'cart') }} />
+      <Tabs.Screen name="produtos" options={{ title: tr('Produtos'), tabBarIcon: icone('cube-outline', 'cube') }} />
       <Tabs.Screen
         name="agenda"
         options={{
-          title: 'Agenda',
+          title: tr('Agenda'),
           tabBarIcon: icone('calendar-outline', 'calendar'),
           tabBarBadge: pendentesHoje || undefined,
           tabBarBadgeStyle: { backgroundColor: colors.primary, color: colors.bg, fontWeight: '800' },
         }}
       />
-      <Tabs.Screen name="ajustes" options={{ title: 'Menu', tabBarIcon: icone('menu-outline', 'menu') }} />
+      <Tabs.Screen name="ajustes" options={{ title: tr('Menu'), tabBarIcon: icone('menu-outline', 'menu') }} />
     </Tabs>
   );
 }

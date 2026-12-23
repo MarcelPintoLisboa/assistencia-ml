@@ -1,13 +1,14 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, Stack } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { Card, Chips, ChipsMulti, Rotulo, s as ui, Titulo } from '../../components/ui';
 import { useDesktop, useDuasColunas } from '../../lib/desktop';
 import { fmtMoeda, inicioDoDia } from '../../lib/format';
 import { useDados } from '../../lib/store';
 import type { FichaEntrada, Produto } from '../../lib/types';
-import { colors, radius } from '../../theme';
+import { colors, criarEstilos, radius } from '../../theme';
+import { tr } from '../../lib/idioma';
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
 type Condicao = 'todas' | 'novo' | 'usado';
@@ -126,19 +127,19 @@ export default function IndicadoresProdutos() {
     const porCat = [...new Set(lista.map((p) => p.categoria))]
       .map((c) => {
         const ps = lista.filter((p) => p.categoria === c);
-        return { id: c, label: tipo(c).nome, n: ps.length, valor: ps.reduce((t, p) => t + un(p) * p.preco, 0) };
+        return { id: c, label: tr(tipo(c).nome), n: ps.length, valor: ps.reduce((t, p) => t + un(p) * p.preco, 0) };
       })
       .sort((a, b) => b.valor - a.valor);
     const mapaMarca = new Map<string, { n: number; valor: number }>();
     for (const p of lista) {
-      const m = p.marca?.trim() || 'Sem marca';
+      const m = p.marca?.trim() || tr('Sem marca');
       const x = mapaMarca.get(m) ?? { n: 0, valor: 0 };
       mapaMarca.set(m, { n: x.n + 1, valor: x.valor + un(p) * p.preco });
     }
     const porMarca = [...mapaMarca.entries()].map(([label, x]) => ({ label, ...x })).sort((a, b) => b.valor - a.valor);
     // até 7 marcas; o resto vira "Outras"
     const marcasTop = porMarca.length > 8
-      ? [...porMarca.slice(0, 7), porMarca.slice(7).reduce((o, x) => ({ label: 'Outras', n: o.n + x.n, valor: o.valor + x.valor }), { label: 'Outras', n: 0, valor: 0 })]
+      ? [...porMarca.slice(0, 7), porMarca.slice(7).reduce((o, x) => ({ label: tr('Outras'), n: o.n + x.n, valor: o.valor + x.valor }), { label: tr('Outras'), n: 0, valor: 0 })]
       : porMarca;
 
     const atencao = lista.filter((p) => p.ativo && p.estoque <= p.estoqueMinimo).sort((a, b) => a.estoque - b.estoque);
@@ -156,18 +157,18 @@ export default function IndicadoresProdutos() {
 
   return (
     <ScrollView contentContainerStyle={[{ padding: 16, paddingBottom: 48 }, desktop && { paddingHorizontal: 24 }]} keyboardShouldPersistTaps="handled">
-      <Stack.Screen options={{ title: 'Indicadores de produtos' }} />
+      <Stack.Screen options={{ title: tr('Indicadores de produtos') }} />
 
       {/* filtros */}
       <Card>
         <Pressable onPress={() => setFiltrosAbertos(!filtrosAbertos)} style={st.cabFiltro} accessibilityRole="button">
           <Ionicons name="options-outline" size={20} color={colors.primary} />
           <Text style={{ color: colors.text, fontWeight: '700', flex: 1 }}>
-            Filtros{ativos ? ` (${ativos})` : ''}
+            {tr('Filtros')}{ativos ? ` (${ativos})` : ''}
           </Text>
           {ativos > 0 && (
             <Pressable onPress={() => setF(FILTROS_INICIAIS)} hitSlop={8}>
-              <Text style={{ color: colors.primary, fontWeight: '600' }}>Limpar</Text>
+              <Text style={{ color: colors.primary, fontWeight: '600' }}>{tr('Limpar')}</Text>
             </Pressable>
           )}
           <Ionicons name={filtrosAbertos ? 'chevron-up' : 'chevron-down'} size={20} color={colors.textSec} />
@@ -177,60 +178,60 @@ export default function IndicadoresProdutos() {
             <TextInput
               value={f.busca}
               onChangeText={(t) => set('busca', t)}
-              placeholder="Nome, modelo, marca ou SKU"
+              placeholder={tr('Nome, modelo, marca ou SKU')}
               placeholderTextColor={colors.textMuted}
               style={[ui.input, { marginBottom: 12 }]}
             />
-            <Rotulo>Tipo</Rotulo>
+            <Rotulo>{tr('Tipo')}</Rotulo>
             <ChipsMulti
               opcoes={tipos.map((t) => ({ value: t.id, label: t.nome }))}
               valores={f.cats}
               onChange={(v) => set('cats', v)}
             />
-            <Rotulo>Condição</Rotulo>
+            <Rotulo>{tr('Condição')}</Rotulo>
             <Chips<Condicao>
-              opcoes={[{ value: 'todas', label: 'Todas' }, { value: 'novo', label: 'Novos' }, { value: 'usado', label: 'Usados' }]}
+              opcoes={[{ value: 'todas', label: tr('Todas') }, { value: 'novo', label: tr('Novos') }, { value: 'usado', label: tr('Usados') }]}
               valor={f.condicao}
               onChange={(v) => set('condicao', v)}
             />
-            <Rotulo>Produto 3D</Rotulo>
+            <Rotulo>{tr('Produto 3D')}</Rotulo>
             <Chips<Tipo3d>
-              opcoes={[{ value: 'todos', label: 'Todos' }, { value: 'sim', label: 'Só 3D' }, { value: 'nao', label: 'Sem 3D' }]}
+              opcoes={[{ value: 'todos', label: tr('Todos') }, { value: 'sim', label: tr('Só 3D') }, { value: 'nao', label: tr('Sem 3D') }]}
               valor={f.tipo3d}
               onChange={(v) => set('tipo3d', v)}
             />
-            <Rotulo>Estoque</Rotulo>
+            <Rotulo>{tr('Estoque')}</Rotulo>
             <Chips<FaixaEstoque>
               opcoes={[
-                { value: 'todos', label: 'Todos' },
-                { value: 'com', label: 'Com estoque' },
-                { value: 'baixo', label: 'Estoque baixo' },
-                { value: 'sem', label: 'Sem estoque' },
+                { value: 'todos', label: tr('Todos') },
+                { value: 'com', label: tr('Com estoque') },
+                { value: 'baixo', label: tr('Estoque baixo') },
+                { value: 'sem', label: tr('Sem estoque') },
               ]}
               valor={f.estoque}
               onChange={(v) => set('estoque', v)}
             />
-            <Rotulo>Situação</Rotulo>
+            <Rotulo>{tr('Situação')}</Rotulo>
             <Chips<Situacao>
-              opcoes={[{ value: 'todos', label: 'Todos' }, { value: 'ativos', label: 'Disponíveis' }, { value: 'inativos', label: 'Indisponíveis' }]}
+              opcoes={[{ value: 'todos', label: tr('Todos') }, { value: 'ativos', label: tr('Disponíveis') }, { value: 'inativos', label: tr('Indisponíveis') }]}
               valor={f.situacao}
               onChange={(v) => set('situacao', v)}
             />
             {marcasDisponiveis.length > 0 && (
               <>
-                <Rotulo>Marca</Rotulo>
+                <Rotulo>{tr('Marca')}</Rotulo>
                 <ChipsMulti opcoes={marcasDisponiveis.map((m) => ({ value: m, label: m }))} valores={f.marcas} onChange={(v) => set('marcas', v)} />
               </>
             )}
             {origensDisponiveis.length > 0 && (
               <>
-                <Rotulo>Origem (ficha de entrada)</Rotulo>
+                <Rotulo>{tr('Origem (ficha de entrada)')}</Rotulo>
                 <ChipsMulti opcoes={origensDisponiveis.map((o) => ({ value: o, label: ORIGENS[o] }))} valores={f.origens} onChange={(v) => set('origens', v)} />
               </>
             )}
-            <Rotulo>Foto</Rotulo>
+            <Rotulo>{tr('Foto')}</Rotulo>
             <Chips<ComFoto>
-              opcoes={[{ value: 'todos', label: 'Todos' }, { value: 'com', label: 'Com foto' }, { value: 'sem', label: 'Sem foto' }]}
+              opcoes={[{ value: 'todos', label: tr('Todos') }, { value: 'com', label: tr('Com foto') }, { value: 'sem', label: tr('Sem foto') }]}
               valor={f.foto}
               onChange={(v) => set('foto', v)}
             />
@@ -238,38 +239,38 @@ export default function IndicadoresProdutos() {
         )}
       </Card>
 
-      <Titulo>Estoque</Titulo>
+      <Titulo>{tr('Estoque')}</Titulo>
       <View style={st.kpis}>
-        <Kpi icon="cube-outline" label="Produtos" valor={String(r.lista.length)} detalhe={`${r.lista.length - r.usados} novos · ${r.usados} usados · ${r.em3d} 3D`} />
-        <Kpi icon="layers-outline" label="Unidades em estoque" valor={String(r.unidades)} />
-        <Kpi icon="pricetag-outline" label="Valor em estoque (venda)" valor={fmtMoeda(r.valorVenda)} pequeno />
-        <Kpi icon="calculator-outline" label="Preço médio" valor={fmtMoeda(r.precoMedio)} pequeno />
-        {ehAdmin && <Kpi icon="wallet-outline" label="Custo em estoque" valor={fmtMoeda(r.valorCusto)} pequeno />}
+        <Kpi icon="cube-outline" label={tr('Produtos')} valor={String(r.lista.length)} detalhe={tr('{0} novos · {1} usados · {2} 3D', r.lista.length - r.usados, r.usados, r.em3d)} />
+        <Kpi icon="layers-outline" label={tr('Unidades em estoque')} valor={String(r.unidades)} />
+        <Kpi icon="pricetag-outline" label={tr('Valor em estoque (venda)')} valor={fmtMoeda(r.valorVenda)} pequeno />
+        <Kpi icon="calculator-outline" label={tr('Preço médio')} valor={fmtMoeda(r.precoMedio)} pequeno />
+        {ehAdmin && <Kpi icon="wallet-outline" label={tr('Custo em estoque')} valor={fmtMoeda(r.valorCusto)} pequeno />}
         {ehAdmin && (
-          <Kpi icon="trending-up-outline" label="Margem potencial" valor={fmtMoeda(r.valorVenda - r.valorCusto)} detalhe={`${pct(r.valorVenda - r.valorCusto, r.valorVenda)}% do valor de venda`} pequeno />
+          <Kpi icon="trending-up-outline" label={tr('Margem potencial')} valor={fmtMoeda(r.valorVenda - r.valorCusto)} detalhe={tr('{0}% do valor de venda', pct(r.valorVenda - r.valorCusto, r.valorVenda))} pequeno />
         )}
-        <Kpi icon="alert-circle-outline" label="Estoque baixo" valor={String(r.baixos)} cor={r.baixos ? colors.warning : undefined} />
-        <Kpi icon="close-circle-outline" label="Sem estoque" valor={String(r.sem)} cor={r.sem ? colors.critical : undefined} />
+        <Kpi icon="alert-circle-outline" label={tr('Estoque baixo')} valor={String(r.baixos)} cor={r.baixos ? colors.warning : undefined} />
+        <Kpi icon="close-circle-outline" label={tr('Sem estoque')} valor={String(r.sem)} cor={r.sem ? colors.critical : undefined} />
       </View>
 
-      <Titulo>Vendas destes produtos</Titulo>
+      <Titulo>{tr('Vendas destes produtos')}</Titulo>
       <Chips<Periodo> opcoes={PERIODOS} valor={periodo} onChange={setPeriodo} />
       <View style={st.kpis}>
-        <Kpi icon="cart-outline" label="Unidades vendidas" valor={String(r.unVendidas)} />
-        <Kpi icon="cash-outline" label="Faturamento" valor={fmtMoeda(r.faturamento)} pequeno />
-        {ehAdmin && <Kpi icon="stats-chart-outline" label="Lucro" valor={fmtMoeda(r.lucro)} detalhe={`${pct(r.lucro, r.faturamento)}% de margem`} pequeno />}
-        <Kpi icon="hourglass-outline" label="Parados (sem venda)" valor={String(r.parados.length)} detalhe="com estoque e nenhuma venda no período" />
+        <Kpi icon="cart-outline" label={tr('Unidades vendidas')} valor={String(r.unVendidas)} />
+        <Kpi icon="cash-outline" label={tr('Faturamento')} valor={fmtMoeda(r.faturamento)} pequeno />
+        {ehAdmin && <Kpi icon="stats-chart-outline" label={tr('Lucro')} valor={fmtMoeda(r.lucro)} detalhe={tr('{0}% de margem', pct(r.lucro, r.faturamento))} pequeno />}
+        <Kpi icon="hourglass-outline" label={tr('Parados (sem venda)')} valor={String(r.parados.length)} detalhe={tr('com estoque e nenhuma venda no período')} />
       </View>
 
       {r.top.length > 0 && (
         <>
-          <Titulo>Mais vendidos no período</Titulo>
+          <Titulo>{tr('Mais vendidos no período')}</Titulo>
           <Card style={{ paddingVertical: 6 }}>
             {r.top.map(([id, x], i) => (
               <Pressable key={id} onPress={() => editar(id)} style={[st.linha, i > 0 && st.borda]}>
                 <Text style={st.pos}>{i + 1}</Text>
                 <Text style={{ color: colors.text, flex: 1 }} numberOfLines={1}>{x.nome}</Text>
-                <Text style={st.num}>{x.qtd} un.</Text>
+                <Text style={st.num}>{x.qtd}{tr(' un.')}</Text>
                 <Text style={[st.num, { minWidth: 84 }]}>{fmtMoeda(x.valor)}</Text>
               </Pressable>
             ))}
@@ -279,31 +280,31 @@ export default function IndicadoresProdutos() {
 
       {r.porCat.length > 0 && (
         <>
-          <Titulo>Valor em estoque por tipo</Titulo>
+          <Titulo>{tr('Valor em estoque por tipo')}</Titulo>
           <Card>
-            <BarrasH dados={r.porCat.map((c) => ({ label: c.label, valor: c.valor, extra: `${c.n} prod.` }))} />
+            <BarrasH dados={r.porCat.map((c) => ({ label: c.label, valor: c.valor, extra: tr('{0} prod.', c.n) }))} />
           </Card>
         </>
       )}
 
       {r.marcasTop.length > 1 && (
         <>
-          <Titulo>Valor em estoque por marca</Titulo>
+          <Titulo>{tr('Valor em estoque por marca')}</Titulo>
           <Card>
-            <BarrasH dados={r.marcasTop.map((m) => ({ label: m.label, valor: m.valor, extra: `${m.n} prod.` }))} />
+            <BarrasH dados={r.marcasTop.map((m) => ({ label: m.label, valor: m.valor, extra: tr('{0} prod.', m.n) }))} />
           </Card>
         </>
       )}
 
       {r.atencao.length > 0 && (
         <>
-          <Titulo>Repor estoque ({r.atencao.length})</Titulo>
+          <Titulo>{tr('Repor estoque (')}{r.atencao.length})</Titulo>
           <Card style={{ paddingVertical: 6 }}>
             {r.atencao.slice(0, 12).map((p, i) => (
               <Pressable key={p.id} onPress={() => editar(p.id)} style={[st.linha, i > 0 && st.borda]}>
                 <Ionicons name={p.estoque <= 0 ? 'close-circle' : 'alert-circle'} size={18} color={p.estoque <= 0 ? colors.critical : colors.warning} />
                 <Text style={{ color: colors.text, flex: 1 }} numberOfLines={1}>{p.nome}</Text>
-                <Text style={st.num}>{p.estoque <= 0 ? 'Sem estoque' : `${p.estoque} de mín. ${p.estoqueMinimo}`}</Text>
+                <Text style={st.num}>{p.estoque <= 0 ? tr('Sem estoque') : tr('{0} de mín. {1}', p.estoque, p.estoqueMinimo)}</Text>
               </Pressable>
             ))}
           </Card>
@@ -311,7 +312,7 @@ export default function IndicadoresProdutos() {
       )}
 
       {r.lista.length === 0 && (
-        <Text style={{ color: colors.textSec, textAlign: 'center', marginTop: 24 }}>Nenhum produto com esses filtros.</Text>
+        <Text style={{ color: colors.textSec, textAlign: 'center', marginTop: 24 }}>{tr('Nenhum produto com esses filtros.')}</Text>
       )}
     </ScrollView>
   );
@@ -354,7 +355,7 @@ function BarrasH({ dados }: { dados: { label: string; valor: number; extra: stri
   );
 }
 
-const st = StyleSheet.create({
+const st = criarEstilos(() => ({
   cabFiltro: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   kpis: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   kpi: {
@@ -376,4 +377,4 @@ const st = StyleSheet.create({
   num: { color: colors.textSec, fontSize: 13, fontVariant: ['tabular-nums'], textAlign: 'right' },
   trilho: { height: 8, backgroundColor: colors.bgAlt, borderRadius: 4, overflow: 'hidden' },
   barra: { height: 8, borderRadius: 4, backgroundColor: colors.seriesIn },
-});
+}));

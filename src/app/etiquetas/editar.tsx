@@ -9,7 +9,8 @@ import { comLoja, modeloPadrao, novoModelo, TAMANHOS } from '../../lib/etiqueta'
 import { escolherImagem } from '../../lib/imagens';
 import { useDados } from '../../lib/store';
 import type { ModeloEtiqueta, OrdemServico, TamanhoEtiqueta } from '../../lib/types';
-import { colors, radius } from '../../theme';
+import { colors, criarEstilos, radius } from '../../theme';
+import { tr } from '../../lib/idioma';
 
 const CORES_DESTAQUE = ['#0891B2', '#2563EB', '#7C3AED', '#DC2626', '#EA580C', '#16A34A', '#111827', '#DB2777'];
 const CORES_FUNDO = ['#FFFFFF', '#F8FAFC', '#FEF9C3', '#ECFEFF', '#0B1220', '#111827'];
@@ -38,7 +39,7 @@ export default function EditarModelo() {
       const img = await escolherImagem(campo === 'logo' ? 400 : 900, campo === 'logo');
       if (img) set(campo, img);
     } catch {
-      Alert.alert('Ops', 'Não foi possível abrir a galeria.');
+      Alert.alert(tr('Ops'), tr('Não foi possível abrir a galeria.'));
     }
   };
 
@@ -53,11 +54,11 @@ export default function EditarModelo() {
       router.back();
     };
     if (Platform.OS === 'web') {
-      if (globalThis.confirm?.('Excluir este modelo?')) fazer();
+      if (globalThis.confirm?.(tr('Excluir este modelo?'))) fazer();
     } else {
-      Alert.alert('Excluir modelo', `Excluir "${m.nome}"?`, [
-        { text: 'Cancelar', style: 'cancel' },
-        { text: 'Excluir', style: 'destructive', onPress: fazer },
+      Alert.alert(tr('Excluir modelo'), tr('Excluir "{0}"?', m.nome), [
+        { text: tr('Cancelar'), style: 'cancel' },
+        { text: tr('Excluir'), style: 'destructive', onPress: fazer },
       ]);
     }
   };
@@ -66,7 +67,7 @@ export default function EditarModelo() {
 
   return (
     <>
-      <Stack.Screen options={{ title: 'Personalizar etiqueta' }} />
+      <Stack.Screen options={{ title: tr('Personalizar etiqueta') }} />
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
         <View style={st.palco}>
           <EtiquetaPreview
@@ -76,16 +77,16 @@ export default function EditarModelo() {
             contato={contato}
             largura={Math.min(width - 64, 420)}
           />
-          <Text style={{ color: colors.textMuted, fontSize: 12, marginTop: 12 }}>Prévia com dados de exemplo</Text>
+          <Text style={{ color: colors.textMuted, fontSize: 12, marginTop: 12 }}>{tr('Prévia com dados de exemplo')}</Text>
         </View>
 
-        <Titulo>Imagens</Titulo>
+        <Titulo>{tr('Imagens')}</Titulo>
         <Card style={{ gap: 14 }}>
-          <SeletorImagem titulo="Logo próprio (opcional)" desc={loja.logo ? 'Sem logo próprio, usa o logo da empresa' : 'PNG com fundo transparente fica melhor'} valor={m.logo} onEscolher={() => pegar('logo')} onRemover={() => set('logo', null)} />
-          <SeletorImagem titulo="Imagem de fundo" desc="Foto ou arte que fica atrás do texto" valor={m.fundo} onEscolher={() => pegar('fundo')} onRemover={() => set('fundo', null)} />
+          <SeletorImagem titulo={tr('Logo próprio (opcional)')} desc={loja.logo ? tr('Sem logo próprio, usa o logo da empresa') : tr('PNG com fundo transparente fica melhor')} valor={m.logo} onEscolher={() => pegar('logo')} onRemover={() => set('logo', null)} />
+          <SeletorImagem titulo={tr('Imagem de fundo')} desc={tr('Foto ou arte que fica atrás do texto')} valor={m.fundo} onEscolher={() => pegar('fundo')} onRemover={() => set('fundo', null)} />
           {m.fundo && (
             <>
-              <Rotulo>Transparência do fundo</Rotulo>
+              <Rotulo>{tr('Transparência do fundo')}</Rotulo>
               <Chips
                 opcoes={[0.08, 0.15, 0.3, 0.5, 0.8, 1].map((v) => ({ value: v, label: `${Math.round(v * 100)}%` }))}
                 valor={m.opacidadeFundo}
@@ -95,37 +96,37 @@ export default function EditarModelo() {
           )}
         </Card>
 
-        <Titulo>Aparência</Titulo>
+        <Titulo>{tr('Aparência')}</Titulo>
         <Card>
-          <Campo label="Nome do modelo" value={m.nome} onChangeText={(t) => set('nome', t)} />
-          <Rotulo>Tamanho do papel</Rotulo>
+          <Campo label={tr('Nome do modelo')} value={m.nome} onChangeText={(t) => set('nome', t)} />
+          <Rotulo>{tr('Tamanho do papel')}</Rotulo>
           <Chips
             opcoes={(Object.keys(TAMANHOS) as TamanhoEtiqueta[]).map((t) => ({ value: t, label: TAMANHOS[t].label }))}
             valor={m.tamanho}
             onChange={(v) => set('tamanho', v)}
           />
-          <Rotulo>Cor de destaque</Rotulo>
+          <Rotulo>{tr('Cor de destaque')}</Rotulo>
           <Paleta cores={CORES_DESTAQUE} valor={m.corDestaque} onChange={(v) => set('corDestaque', v)} />
-          <Rotulo>Cor do fundo</Rotulo>
+          <Rotulo>{tr('Cor do fundo')}</Rotulo>
           <Paleta cores={CORES_FUNDO} valor={m.corFundo} onChange={(v) => set('corFundo', v)} />
-          <Rotulo>Cor do texto</Rotulo>
+          <Rotulo>{tr('Cor do texto')}</Rotulo>
           <Paleta cores={CORES_TEXTO} valor={m.corTexto} onChange={(v) => set('corTexto', v)} />
-          <Campo label="Título" value={m.titulo} onChangeText={(t) => set('titulo', t)} />
-          <Campo label="Rodapé" value={m.rodape} onChangeText={(t) => set('rodape', t)} placeholder="Ex.: Garantia de 90 dias" />
+          <Campo label={tr('Título')} value={m.titulo} onChangeText={(t) => set('titulo', t)} />
+          <Campo label={tr('Rodapé')} value={m.rodape} onChangeText={(t) => set('rodape', t)} placeholder={tr('Ex.: Garantia de 90 dias')} />
         </Card>
 
-        <Titulo>O que mostrar</Titulo>
+        <Titulo>{tr('O que mostrar')}</Titulo>
         <Card style={{ paddingVertical: 4 }}>
           {(
             [
-              ['ficha', 'Ficha de envio (estado, acessórios, serviço)'],
-              ['descricao', 'Relato do defeito'],
-              ['cliente', 'Nome do cliente'],
-              ['telefone', 'Telefone do cliente'],
-              ['datas', 'Entrada e previsão'],
-              ['serie', 'Nº de série'],
-              ['acessorios', 'Acessórios'],
-              ['contato', 'Contato da loja'],
+              ['ficha', tr('Ficha de envio (estado, acessórios, serviço)')],
+              ['descricao', tr('Relato do defeito')],
+              ['cliente', tr('Nome do cliente')],
+              ['telefone', tr('Telefone do cliente')],
+              ['datas', tr('Entrada e previsão')],
+              ['serie', tr('Nº de série')],
+              ['acessorios', tr('Acessórios')],
+              ['contato', tr('Contato da loja')],
             ] as [keyof ModeloEtiqueta['mostrar'], string][]
           ).map(([k, rot], i) => (
             <View key={k} style={[st.toggle, i > 0 && { borderTopWidth: 1, borderTopColor: colors.border }]}>
@@ -139,11 +140,11 @@ export default function EditarModelo() {
             </View>
           ))}
         </Card>
-        <Text style={{ color: colors.textMuted, fontSize: 12, marginTop: 8 }}>Os defeitos marcados na OS sempre aparecem.</Text>
+        <Text style={{ color: colors.textMuted, fontSize: 12, marginTop: 8 }}>{tr('Os defeitos marcados na OS sempre aparecem.')}</Text>
 
-        <Botao label="Salvar modelo" icon="checkmark" onPress={salvar} style={{ marginTop: 24 }} />
+        <Botao label={tr('Salvar modelo')} icon="checkmark" onPress={salvar} style={{ marginTop: 24 }} />
         <Botao
-          label="Duplicar modelo"
+          label={tr('Duplicar modelo')}
           variante="secundario"
           icon="copy-outline"
           onPress={async () => {
@@ -153,7 +154,7 @@ export default function EditarModelo() {
           }}
           style={{ marginTop: 10 }}
         />
-        {modelos.length > 1 && <Botao label="Excluir modelo" variante="perigo" icon="trash-outline" onPress={excluir} style={{ marginTop: 10 }} />}
+        {modelos.length > 1 && <Botao label={tr('Excluir modelo')} variante="perigo" icon="trash-outline" onPress={excluir} style={{ marginTop: 10 }} />}
       </ScrollView>
     </>
   );
@@ -170,11 +171,11 @@ function SeletorImagem({ titulo, desc, valor, onEscolher, onRemover }: { titulo:
         <Text style={{ color: colors.textSec, fontSize: 12 }}>{desc}</Text>
         <View style={{ flexDirection: 'row', gap: 16, marginTop: 6 }}>
           <Pressable onPress={onEscolher} hitSlop={8}>
-            <Text style={{ color: colors.primary, fontWeight: '700' }}>{valor ? 'Trocar' : 'Escolher da galeria'}</Text>
+            <Text style={{ color: colors.primary, fontWeight: '700' }}>{valor ? tr('Trocar') : tr('Escolher da galeria')}</Text>
           </Pressable>
           {valor && (
             <Pressable onPress={onRemover} hitSlop={8}>
-              <Text style={{ color: colors.critical, fontWeight: '700' }}>Remover</Text>
+              <Text style={{ color: colors.critical, fontWeight: '700' }}>{tr('Remover')}</Text>
             </Pressable>
           )}
         </View>
@@ -190,7 +191,7 @@ function Paleta({ cores, valor, onChange }: { cores: string[]; valor: string; on
         <Pressable
           key={c}
           onPress={() => onChange(c)}
-          accessibilityLabel={`Cor ${c}`}
+          accessibilityLabel={tr('Cor {0}', c)}
           style={[st.cor, { backgroundColor: c }, valor.toLowerCase() === c.toLowerCase() && st.corAtiva]}
         >
           {valor.toLowerCase() === c.toLowerCase() && <Ionicons name="checkmark" size={16} color={c === '#FFFFFF' || c.startsWith('#F') || c.startsWith('#E') ? '#000' : '#fff'} />}
@@ -200,7 +201,7 @@ function Paleta({ cores, valor, onChange }: { cores: string[]; valor: string; on
   );
 }
 
-const st = StyleSheet.create({
+const st = criarEstilos(() => ({
   palco: {
     backgroundColor: colors.bgAlt,
     borderRadius: radius.lg,
@@ -224,4 +225,4 @@ const st = StyleSheet.create({
   toggle: { flexDirection: 'row', alignItems: 'center', paddingVertical: 10 },
   cor: { width: 34, height: 34, borderRadius: 17, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' },
   corAtiva: { borderWidth: 3, borderColor: colors.primary },
-});
+}));

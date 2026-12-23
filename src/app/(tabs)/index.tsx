@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { ArteGamer } from '../../components/ArteGamer';
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GraficoEntradasSaidas, Ponto } from '../../components/GraficoEntradasSaidas';
 import { LogoEmpresa } from '../../components/LogoEmpresa';
@@ -12,7 +12,8 @@ import { DIAS_SEMANA, diasEntre, fmtMoeda, inicioDoDia, MESES, MESES_LONGOS, mes
 import { useDeitado, useDesktop, useDuasColunas } from '../../lib/desktop';
 import { useConta } from '../../lib/conta';
 import { useDados } from '../../lib/store';
-import { colors, radius } from '../../theme';
+import { colors, criarEstilos, radius } from '../../theme';
+import { idiomaAtual, tr } from '../../lib/idioma';
 
 type IconName = keyof typeof Ionicons.glyphMap;
 type Periodo = '7d' | '30d' | '6m';
@@ -56,7 +57,7 @@ export default function Painel() {
       return Array.from({ length: 6 }, (_, i) => {
         const ini = new Date(hoje.getFullYear(), hoje.getMonth() - 5 + i, 1);
         const fim = new Date(ini.getFullYear(), ini.getMonth() + 1, 1);
-        return { label: MESES[ini.getMonth()], detalhe: `${MESES_LONGOS[ini.getMonth()]} ${ini.getFullYear()}`, ...contar(ini, fim) };
+        return { label: tr(MESES[ini.getMonth()]), detalhe: `${tr(MESES_LONGOS[ini.getMonth()])} ${ini.getFullYear()}`, ...contar(ini, fim) };
       });
     }
     if (periodo === '30d') {
@@ -71,7 +72,7 @@ export default function Painel() {
     return Array.from({ length: 7 }, (_, i) => {
       const ini = new Date(hoje); ini.setDate(ini.getDate() - 6 + i);
       const fim = new Date(ini); fim.setDate(fim.getDate() + 1);
-      return { label: DIAS_SEMANA[ini.getDay()], detalhe: `${DIAS_SEMANA[ini.getDay()]} ${ini.getDate()}/${ini.getMonth() + 1}`, ...contar(ini, fim) };
+      return { label: tr(DIAS_SEMANA[ini.getDay()]), detalhe: `${tr(DIAS_SEMANA[ini.getDay()])} ${ini.getDate()}/${ini.getMonth() + 1}`, ...contar(ini, fim) };
     });
   }, [ordens, periodo]);
 
@@ -89,21 +90,21 @@ export default function Painel() {
 
   const avisos: { icon: IconName; cor: string; texto: string; onPress: () => void }[] = [];
   if (ind.atrasadas.length)
-    avisos.push({ icon: 'alert-circle', cor: colors.critical, texto: `${ind.atrasadas.length} OS com prazo de entrega vencido`, onPress: () => router.push({ pathname: '/ordens', params: { filtro: 'atrasadas' } }) });
+    avisos.push({ icon: 'alert-circle', cor: colors.critical, texto: tr('{0} OS com prazo de entrega vencido', ind.atrasadas.length), onPress: () => router.push({ pathname: '/ordens', params: { filtro: 'atrasadas' } }) });
   if (agAtrasados)
-    avisos.push({ icon: 'calendar', cor: colors.serious, texto: `${agAtrasados} agendamento(s) passados sem conclusão`, onPress: () => router.push('/agenda') });
+    avisos.push({ icon: 'calendar', cor: colors.serious, texto: tr('{0} agendamento(s) passados sem conclusão', agAtrasados), onPress: () => router.push('/agenda') });
   if (agHoje)
-    avisos.push({ icon: 'today', cor: colors.primary, texto: `${agHoje} compromisso(s) para hoje`, onPress: () => router.push('/agenda') });
+    avisos.push({ icon: 'today', cor: colors.primary, texto: tr('{0} compromisso(s) para hoje', agHoje), onPress: () => router.push('/agenda') });
   const parados = ind.prontos.filter((o) => {
     const ult = o.historico[o.historico.length - 1];
     return ult && diasEntre(new Date(ult.data), agora) >= 7;
   }).length;
   if (parados)
-    avisos.push({ icon: 'hourglass', cor: colors.warning, texto: `${parados} equipamento(s) prontos há 7+ dias sem retirada`, onPress: () => router.push({ pathname: '/ordens', params: { filtro: 'pronto' } }) });
+    avisos.push({ icon: 'hourglass', cor: colors.warning, texto: tr('{0} equipamento(s) prontos há 7+ dias sem retirada', parados), onPress: () => router.push({ pathname: '/ordens', params: { filtro: 'pronto' } }) });
   if (procPendentes)
-    avisos.push({ icon: 'list', cor: colors.textSec, texto: `${procPendentes} procedimento(s) pendentes nas OS abertas`, onPress: () => router.push('/ordens') });
+    avisos.push({ icon: 'list', cor: colors.textSec, texto: tr('{0} procedimento(s) pendentes nas OS abertas', procPendentes), onPress: () => router.push('/ordens') });
 
-  const saudacao = agora.getHours() < 12 ? 'Bom dia' : agora.getHours() < 18 ? 'Boa tarde' : 'Boa noite';
+  const saudacao = agora.getHours() < 12 ? tr('Bom dia') : agora.getHours() < 18 ? tr('Boa tarde') : tr('Boa noite');
   const maxStatus = Math.max(1, ...ind.porStatus.map((p) => p.n));
 
   return (
@@ -118,32 +119,32 @@ export default function Painel() {
             {!!loja.slogan && <Text style={st.nicho} numberOfLines={1}>{loja.slogan.toUpperCase()}</Text>}
           </View>
           {empresas.length > 1 && !desktop && (
-            <Pressable onPress={() => router.push('/trocar-empresa')} hitSlop={6} style={st.btnContato} accessibilityRole="button" accessibilityLabel="Trocar de empresa">
+            <Pressable onPress={() => router.push('/trocar-empresa')} hitSlop={6} style={st.btnContato} accessibilityRole="button" accessibilityLabel={tr('Trocar de empresa')}>
               <Ionicons name="swap-horizontal" size={20} color={colors.primary} />
             </Pressable>
           )}
-          <Pressable onPress={() => router.push('/ajustes')} hitSlop={10} style={st.btnContato} accessibilityLabel="Contatos">
+          <Pressable onPress={() => router.navigate({ pathname: '/ajustes', params: { contatos: String(Date.now()) } })} hitSlop={10} style={st.btnContato} accessibilityLabel={tr('Contatos')}>
             <Ionicons name="chatbubbles-outline" size={20} color={colors.primary} />
           </Pressable>
         </View>
         <Text style={[st.saudacao, deitado && { fontSize: 22 }]}>{saudacao}!</Text>
         <Text style={[st.data, deitado && { marginBottom: 10 }]}>
-          {DIAS_SEMANA[agora.getDay()]}, {agora.getDate()} de {MESES_LONGOS[agora.getMonth()].toLowerCase()}
+          {tr(DIAS_SEMANA[agora.getDay()])}, {agora.getDate()}{tr(' de ')}{idiomaAtual() === 'en' ? tr(MESES_LONGOS[agora.getMonth()]) : MESES_LONGOS[agora.getMonth()].toLowerCase()}
         </Text>
         <View style={st.heroResumo}>
-          <ResumoHero n={ind.abertas.length} label="em bancada" />
+          <ResumoHero n={ind.abertas.length} label={tr('em bancada')} />
           <View style={st.sep} />
-          <ResumoHero n={ind.prontos.length} label="prontos" />
+          <ResumoHero n={ind.prontos.length} label={tr('prontos')} />
           <View style={st.sep} />
-          <ResumoHero n={agHoje} label="hoje na agenda" />
+          <ResumoHero n={agHoje} label={tr('hoje na agenda')} />
         </View>
       </View>
 
       <View style={{ paddingHorizontal: desktop ? 28 : 16 }}>
         {carregado && ordens.length === 0 ? (
           <Card style={{ marginTop: 8 }}>
-            <Vazio icon="rocket-outline" texto="Bem-vindo! Cadastre sua primeira ordem de serviço.">
-              <Botao label="Nova ordem de serviço" icon="add" onPress={() => router.push('/ordem/nova')} style={{ alignSelf: 'stretch' }} />
+            <Vazio icon="rocket-outline" texto={tr('Bem-vindo! Cadastre sua primeira ordem de serviço.')}>
+              <Botao label={tr('Nova ordem de serviço')} icon="add" onPress={() => router.push('/ordem/nova')} style={{ alignSelf: 'stretch' }} />
             </Vazio>
           </Card>
         ) : (
@@ -152,15 +153,15 @@ export default function Painel() {
             <View style={duas ? st.colA : undefined}>
             {/* Ações rápidas */}
             <View style={st.acoes}>
-              <Acao icon="add-circle" label="Nova OS" onPress={() => router.push('/ordem/nova')} />
-              <Acao icon="cart" label="Venda" onPress={() => router.push('/venda/nova')} />
-              <Acao icon="calendar" label="Agendar" onPress={() => router.push('/agendamento/novo')} />
-              <Acao icon="person-add" label="Cliente" onPress={() => router.push('/cliente/novo')} />
+              <Acao icon="add-circle" label={tr('Nova OS')} onPress={() => router.push('/ordem/nova')} />
+              <Acao icon="cart" label={tr('Venda')} onPress={() => router.push('/venda/nova')} />
+              <Acao icon="calendar" label={tr('Agendar')} onPress={() => router.push('/agendamento/novo')} />
+              <Acao icon="person-add" label={tr('Cliente')} onPress={() => router.push('/cliente/novo')} />
             </View>
 
             {avisos.length > 0 && (
               <>
-                <Titulo>Avisos</Titulo>
+                <Titulo>{tr('Avisos')}</Titulo>
                 <Card style={{ paddingVertical: 4 }}>
                   {avisos.map((a, i) => (
                     <Pressable key={i} onPress={a.onPress} style={[st.aviso, i > 0 && st.avisoBorda]}>
@@ -173,21 +174,21 @@ export default function Painel() {
               </>
             )}
 
-            <Titulo>Indicadores do mês</Titulo>
+            <Titulo>{tr('Indicadores do mês')}</Titulo>
             <View style={st.kpis}>
-              <Kpi icon="log-in-outline" label="Entradas" valor={String(ind.entradasMes)} />
-              <Kpi icon="log-out-outline" label="Saídas" valor={String(ind.saidasMes)} />
-              <Kpi icon="cash-outline" label="Faturamento" valor={fmtMoeda(ind.faturamento)} pequeno />
-              <Kpi icon="timer-outline" label="Tempo médio" valor={`${ind.tempoMedio.toFixed(1)} dias`} pequeno />
+              <Kpi icon="log-in-outline" label={tr('Entradas')} valor={String(ind.entradasMes)} />
+              <Kpi icon="log-out-outline" label={tr('Saídas')} valor={String(ind.saidasMes)} />
+              <Kpi icon="cash-outline" label={tr('Faturamento')} valor={fmtMoeda(ind.faturamento)} pequeno />
+              <Kpi icon="timer-outline" label={tr('Tempo médio')} valor={tr('{0} dias', ind.tempoMedio.toFixed(1))} pequeno />
             </View>
 
-            <Titulo>Entradas e saídas</Titulo>
+            <Titulo>{tr('Entradas e saídas')}</Titulo>
             <Card>
               <Chips<Periodo>
                 opcoes={[
-                  { value: '7d', label: '7 dias' },
-                  { value: '30d', label: '5 semanas' },
-                  { value: '6m', label: '6 meses' },
+                  { value: '7d', label: tr('7 dias') },
+                  { value: '30d', label: tr('5 semanas') },
+                  { value: '6m', label: tr('6 meses') },
                 ]}
                 valor={periodo}
                 onChange={setPeriodo}
@@ -197,7 +198,7 @@ export default function Painel() {
 
             </View>
             <View style={duas ? st.colB : undefined}>
-            <Titulo acao={{ label: 'Ver todas', onPress: () => router.push('/ordens') }}>Equipamentos por etapa</Titulo>
+            <Titulo acao={{ label: tr('Ver todas'), onPress: () => router.push('/ordens') }}>{tr('Equipamentos por etapa')}</Titulo>
             <Card>
               {ind.porStatus.map(({ s, n }) => (
                 <Pressable
@@ -206,7 +207,7 @@ export default function Painel() {
                   onPress={() => router.push({ pathname: '/ordens', params: { filtro: s } })}
                 >
                   <Ionicons name={STATUS[s].icon} size={16} color={STATUS[s].color} />
-                  <Text style={st.statusLabel}>{STATUS[s].label}</Text>
+                  <Text style={st.statusLabel}>{tr(STATUS[s].label)}</Text>
                   <View style={st.statusTrilho}>
                     <View style={[st.statusBarra, { width: `${(n / maxStatus) * 100}%`, backgroundColor: STATUS[s].color }]} />
                   </View>
@@ -215,10 +216,10 @@ export default function Painel() {
               ))}
             </Card>
 
-            <Titulo acao={{ label: 'Agenda', onPress: () => router.push('/agenda') }}>Próximos compromissos</Titulo>
+            <Titulo acao={{ label: tr('Agenda'), onPress: () => router.push('/agenda') }}>{tr('Próximos compromissos')}</Titulo>
             {proximos.length === 0 ? (
               <Card>
-                <Text style={{ color: colors.textSec }}>Nenhum compromisso agendado.</Text>
+                <Text style={{ color: colors.textSec }}>{tr('Nenhum compromisso agendado.')}</Text>
               </Card>
             ) : (
               proximos.map((a) => (
@@ -266,7 +267,7 @@ function Kpi({ icon, label, valor, pequeno }: { icon: IconName; label: string; v
   );
 }
 
-const st = StyleSheet.create({
+const st = criarEstilos(() => ({
   colunas: { flexDirection: 'row', gap: 20, alignItems: 'flex-start' },
   colA: { flex: 3, minWidth: 0 },
   colB: { flex: 2, minWidth: 0 },
@@ -279,7 +280,7 @@ const st = StyleSheet.create({
     width: 38,
     height: 38,
     borderRadius: 19,
-    backgroundColor: 'rgba(14,26,51,0.8)',
+    backgroundColor: colors.vidro,
     borderWidth: 1,
     borderColor: colors.primary + '50',
     alignItems: 'center',
@@ -290,7 +291,7 @@ const st = StyleSheet.create({
   heroResumo: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(14,26,51,0.8)',
+    backgroundColor: colors.vidro,
     borderRadius: radius.lg,
     borderWidth: 1,
     borderColor: colors.primary + '40',
@@ -340,4 +341,4 @@ const st = StyleSheet.create({
   statusTrilho: { flex: 1, height: 8, backgroundColor: colors.bgAlt, borderRadius: 4, overflow: 'hidden' },
   statusBarra: { height: 8, borderRadius: 4 },
   statusN: { color: colors.text, fontWeight: '700', width: 24, textAlign: 'right', fontVariant: ['tabular-nums'] },
-});
+}));

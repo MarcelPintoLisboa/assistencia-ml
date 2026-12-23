@@ -1,9 +1,10 @@
 import { Ionicons } from '@expo/vector-icons';
 import React, { useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Modal, Pressable, ScrollView, Text, View } from 'react-native';
 import { DIAS_SEMANA, fmtData, fmtDataHora, MESES_LONGOS, mesmoDia } from '../lib/format';
-import { colors, radius } from '../theme';
+import { colors, criarEstilos, radius } from '../theme';
 import { Botao, s as ui, toque } from './ui';
+import { tr } from '../lib/idioma';
 
 /** Seletor de data/hora próprio — funciona igual em Android, iOS e web, sem módulos nativos extras. */
 export function CampoData({
@@ -54,7 +55,7 @@ export function CampoData({
       <Pressable onPress={abrir} style={[ui.input, st.campo]}>
         <Ionicons name="calendar-outline" size={18} color={colors.primary} />
         <Text style={{ color: valor ? colors.text : colors.textMuted, fontSize: 15, flex: 1 }}>
-          {valor ? (comHora ? fmtDataHora(valor) : fmtData(valor)) : 'Selecionar'}
+          {valor ? (comHora ? fmtDataHora(valor) : fmtData(valor)) : tr('Selecionar')}
         </Text>
         {opcional && valor && (
           <Pressable onPress={() => onChange(null)} hitSlop={10}>
@@ -72,7 +73,7 @@ export function CampoData({
                 <Ionicons name="chevron-back" size={22} color={colors.primary} />
               </Pressable>
               <Text style={st.mesTxt}>
-                {MESES_LONGOS[mes.getMonth()]} {mes.getFullYear()}
+                {tr(MESES_LONGOS[mes.getMonth()])} {mes.getFullYear()}
               </Text>
               <Pressable hitSlop={12} onPress={() => setMes(new Date(mes.getFullYear(), mes.getMonth() + 1, 1))}>
                 <Ionicons name="chevron-forward" size={22} color={colors.primary} />
@@ -81,7 +82,7 @@ export function CampoData({
             <View style={st.grade}>
               {DIAS_SEMANA.map((d) => (
                 <Text key={d} style={st.diaSemana}>
-                  {d[0]}
+                  {tr(d)[0]}
                 </Text>
               ))}
               {celulas.map((dia, i) => {
@@ -127,9 +128,9 @@ export function CampoData({
             )}
 
             <View style={{ flexDirection: 'row', gap: 10, marginTop: 16 }}>
-              <Botao label="Cancelar" variante="secundario" onPress={() => setAberto(false)} style={{ flex: 1 }} />
+              <Botao label={tr('Cancelar')} variante="secundario" onPress={() => setAberto(false)} style={{ flex: 1 }} />
               <Botao
-                label="Confirmar"
+                label={tr('Confirmar')}
                 onPress={() => {
                   const d = new Date(sel);
                   if (!comHora) d.setHours(12, 0, 0, 0);
@@ -148,7 +149,7 @@ export function CampoData({
   );
 }
 
-const st = StyleSheet.create({
+const st = criarEstilos(() => ({
   campo: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   fundo: { flex: 1, backgroundColor: '#000000AA', justifyContent: 'center', padding: 20 },
   caixa: {
@@ -174,4 +175,4 @@ const st = StyleSheet.create({
   horaRow: { flexDirection: 'row', justifyContent: 'center', gap: 24, marginTop: 12 },
   horaBox: { alignItems: 'center', backgroundColor: colors.bgAlt, borderRadius: radius.md, paddingVertical: 6, width: 80 },
   horaTxt: { color: colors.text, fontSize: 28, fontWeight: '700', fontVariant: ['tabular-nums'] },
-});
+}));

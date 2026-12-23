@@ -6,6 +6,7 @@ import type { FichaEnvio } from '../lib/types';
 import { colors } from '../theme';
 import { deSimNao, SIM_NAO, simNao } from './FichaEntradaForm';
 import { Campo, Card, ChipsMulti, Escolha, Rotulo } from './ui';
+import { tr } from '../lib/idioma';
 
 const opcoes = <K extends string>(r: Record<K, string>) => (Object.keys(r) as K[]).map((k) => ({ value: k, label: r[k] }));
 
@@ -28,33 +29,33 @@ export function FichaEnvioForm({
   onCor: (c: string) => void;
 }) {
   const set = <K extends keyof FichaEnvio>(k: K, v: FichaEnvio[K]) => onChange({ ...ficha, [k]: v });
-  const aparelho = drone ? 'Drone' : 'Console';
+  const aparelho = drone ? 'Drone' : tr('Console');
 
   return (
     <Card>
       <Text style={{ color: colors.textSec, fontSize: 12, marginBottom: 12 }}>
-        Campos com * são obrigatórios ao abrir a OS. O que for marcado sai na etiqueta e na ficha impressa.
+        {tr('Campos com * são obrigatórios ao abrir a OS. O que for marcado sai na etiqueta e na ficha impressa.')}
       </Text>
-      <Escolha rotulo="Tipo *" opcoes={opcoes(TIPO_ENVIO)} valor={ficha.tipo} onChange={(v) => set('tipo', v)} />
-      <Escolha rotulo="De quem é o aparelho *" opcoes={opcoes(ORIGEM_ENVIO)} valor={ficha.origem} onChange={(v) => set('origem', v)} />
+      <Escolha rotulo={tr('Tipo *')} opcoes={opcoes(TIPO_ENVIO)} valor={ficha.tipo} onChange={(v) => set('tipo', v)} />
+      <Escolha rotulo={tr('De quem é o aparelho *')} opcoes={opcoes(ORIGEM_ENVIO)} valor={ficha.origem} onChange={(v) => set('origem', v)} />
       <Escolha
-        rotulo={`${aparelho} chegou *`}
+        rotulo={tr('{0} chegou *', aparelho)}
         opcoes={(Object.keys(SITUACAO) as (keyof typeof SITUACAO)[])
           .filter((k) => !drone || k === 'liga' || k === 'nao_liga')
           .map((k) => ({ value: k, label: SITUACAO[k], color: k === 'liga' ? colors.good : colors.critical }))}
         valor={ficha.situacao}
         onChange={(v) => set('situacao', v)}
       />
-      <Escolha rotulo={`${aparelho} com defeito?`} opcoes={SIM_NAO} valor={simNao(ficha.defeito)} onChange={(v) => set('defeito', deSimNao(v))} />
+      <Escolha rotulo={tr('{0} com defeito?', aparelho)} opcoes={SIM_NAO} valor={simNao(ficha.defeito)} onChange={(v) => set('defeito', deSimNao(v))} />
 
-      <Rotulo>Acompanha</Rotulo>
+      <Rotulo>{tr('Acompanha')}</Rotulo>
       <ChipsMulti
         opcoes={[
-          { value: 'c1', label: '1 controle' },
-          { value: 'c2', label: '2 controles' },
-          { value: 'cabos', label: 'Cabos' },
-          { value: 'jogos', label: 'Jogos' },
-          { value: 'ap', label: 'AP' },
+          { value: 'c1', label: tr('1 controle') },
+          { value: 'c2', label: tr('2 controles') },
+          { value: 'cabos', label: tr('Cabos') },
+          { value: 'jogos', label: tr('Jogos') },
+          { value: 'ap', label: tr('AP') },
         ]}
         valores={[
           ...(ficha.controles === 1 ? ['c1' as const] : ficha.controles === 2 ? ['c2' as const] : []),
@@ -78,17 +79,17 @@ export function FichaEnvioForm({
 
       {!drone && (
         <>
-          <Escolha rotulo="Modelo do console" opcoes={MODELOS_CONSOLE} valor={ficha.modelo} onChange={(v) => set('modelo', v)} />
-          <Escolha rotulo="Versão" opcoes={VERSOES_CONSOLE} valor={ficha.versao} onChange={(v) => set('versao', v)} />
-          <Escolha rotulo="Cor" opcoes={CORES_CONSOLE.map((c) => ({ value: c, label: c }))} valor={CORES_CONSOLE.includes(cor) ? cor : undefined} onChange={(v) => onCor(v ?? '')} />
-          <Rotulo>Controle com problema</Rotulo>
+          <Escolha rotulo={tr('Modelo do console')} opcoes={MODELOS_CONSOLE} valor={ficha.modelo} onChange={(v) => set('modelo', v)} />
+          <Escolha rotulo={tr('Versão')} opcoes={VERSOES_CONSOLE} valor={ficha.versao} onChange={(v) => set('versao', v)} />
+          <Escolha rotulo={tr('Cor')} opcoes={CORES_CONSOLE.map((c) => ({ value: c, label: c }))} valor={CORES_CONSOLE.includes(cor) ? cor : undefined} onChange={(v) => onCor(v ?? '')} />
+          <Rotulo>{tr('Controle com problema')}</Rotulo>
           <ChipsMulti opcoes={opcoes(PROBLEMAS_CONTROLE)} valores={ficha.controle ?? []} onChange={(v) => set('controle', v)} />
-          <Rotulo>Serviço a fazer</Rotulo>
+          <Rotulo>{tr('Serviço a fazer')}</Rotulo>
           <ChipsMulti opcoes={SERVICOS_CONSOLE.map((s) => ({ value: s, label: s }))} valores={ficha.servicos ?? []} onChange={(v) => set('servicos', v)} />
         </>
       )}
-      <Campo label="Serviço (detalhes)" value={ficha.servico ?? ''} onChangeText={(t) => set('servico', t)} multiline placeholder="O que a assistência deve fazer" />
-      <Campo label="Vendedor (VEN)" value={ficha.vendedor ?? ''} onChangeText={(t) => set('vendedor', t)} />
+      <Campo label={tr('Serviço (detalhes)')} value={ficha.servico ?? ''} onChangeText={(t) => set('servico', t)} multiline placeholder={tr('O que a assistência deve fazer')} />
+      <Campo label={tr('Vendedor (VEN)')} value={ficha.vendedor ?? ''} onChangeText={(t) => set('vendedor', t)} />
     </Card>
   );
 }

@@ -3,6 +3,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as LocalAuthentication from 'expo-local-authentication';
 import { Platform } from 'react-native';
+import { tr } from './idioma';
 
 const CHAVE = 'assistencia.biometria';
 
@@ -45,9 +46,9 @@ export async function definirBiometria(ativa: boolean) {
   }
 }
 
-export async function autenticar(mensagem = 'Entrar no Assistência ML'): Promise<boolean> {
+export async function autenticar(mensagem = tr('Entrar no Assistência ML')): Promise<boolean> {
   try {
-    const r = await LocalAuthentication.authenticateAsync({ promptMessage: mensagem, cancelLabel: 'Cancelar' });
+    const r = await LocalAuthentication.authenticateAsync({ promptMessage: mensagem, cancelLabel: tr('Cancelar') });
     return r.success;
   } catch {
     return false;

@@ -4,7 +4,6 @@ import React from 'react';
 import {
   Platform,
   Pressable,
-  StyleSheet,
   Text,
   TextInput,
   TextInputProps,
@@ -13,7 +12,8 @@ import {
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useDeitado, useDesktop } from '../lib/desktop';
-import { colors, radius, space } from '../theme';
+import { colors, criarEstilos, radius, space } from '../theme';
+import { tr } from '../lib/idioma';
 
 type IconName = keyof typeof Ionicons.glyphMap;
 
@@ -168,7 +168,7 @@ export function Chips<T extends string | number>({
             }}
             style={[s.chip, ativo && { backgroundColor: cor + '26', borderColor: cor }]}
           >
-            <Text style={[s.chipTxt, ativo && { color: colors.text }]}>{o.label}</Text>
+            <Text style={[s.chipTxt, ativo && { color: colors.text }]}>{tr(o.label)}</Text>
           </Pressable>
         );
       })}
@@ -221,7 +221,7 @@ export function ChipsMulti<T extends string>({
             style={[s.chip, ativo && { backgroundColor: cor + '26', borderColor: cor }]}
           >
             {ativo && <Ionicons name="checkmark" size={14} color={cor} />}
-            <Text style={[s.chipTxt, ativo && { color: colors.text }]}>{o.label}</Text>
+            <Text style={[s.chipTxt, ativo && { color: colors.text }]}>{tr(o.label)}</Text>
           </Pressable>
         );
       })}
@@ -250,7 +250,7 @@ export function Vazio({ icon, texto, children }: { icon: IconName; texto: string
   );
 }
 
-export function Fab({ onPress, icon = 'add', label = 'Novo' }: { onPress: () => void; icon?: IconName; label?: string }) {
+export function Fab({ onPress, icon = 'add', label = tr('Novo') }: { onPress: () => void; icon?: IconName; label?: string }) {
   const desktop = useDesktop();
   if (desktop) {
     // desktop: botão com texto no canto, em vez do círculo flutuante do celular
@@ -272,7 +272,7 @@ export function Fab({ onPress, icon = 'add', label = 'Novo' }: { onPress: () => 
         onPress();
       }}
       style={({ pressed }) => [s.fab, pressed && { transform: [{ scale: 0.94 }] }]}
-      accessibilityLabel="Adicionar"
+      accessibilityLabel={tr('Adicionar')}
     >
       <Ionicons name={icon} size={28} color={colors.bg} />
     </Pressable>
@@ -311,7 +311,7 @@ export function Linha({ icon, label, valor }: { icon: IconName; label: string; v
   );
 }
 
-export const s = StyleSheet.create({
+export const s = criarEstilos(() => ({
   card: {
     backgroundColor: colors.card,
     borderRadius: radius.md,
@@ -423,4 +423,4 @@ export const s = StyleSheet.create({
   linha: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 7 },
   linhaLabel: { color: colors.textSec, fontSize: 14, width: 110 },
   linhaValor: { color: colors.text, fontSize: 14, flex: 1, fontWeight: '500' },
-});
+}));

@@ -7,6 +7,7 @@ import { definirAcessos, gerarSenhaProvisoria, listarEmpresas, type Papel, useCo
 import { mensagemErro } from '../../lib/supabase';
 import type { Empresa } from '../../lib/types';
 import { colors } from '../../theme';
+import { tr } from '../../lib/idioma';
 
 // Cadastra uma pessoa (e-mail + senha provisória) e diz em quais empresas ela entra.
 // empresa = já vem marcada; admin=1 marca como administrador.
@@ -34,24 +35,24 @@ export default function NovoAcesso() {
   }, [params.empresa, dono]);
 
   if (!ehAdmin) {
-    return <Text style={{ color: colors.textSec, padding: 24, textAlign: 'center' }}>Somente administradores podem cadastrar usuários.</Text>;
+    return <Text style={{ color: colors.textSec, padding: 24, textAlign: 'center' }}>{tr('Somente administradores podem cadastrar usuários.')}</Text>;
   }
 
   const salvar = async () => {
     setErro('');
     const acessos = Object.entries(papeis).filter(([, p]) => p !== 'nenhum').map(([empresa, papel]) => ({ empresa, papel }));
-    if (!nome.trim()) return setErro('Informe o nome da pessoa.');
-    if (!/^\S+@\S+\.\S+$/.test(email.trim())) return setErro('Informe um e-mail válido.');
-    if (senha.length < 6) return setErro('A senha provisória precisa ter pelo menos 6 caracteres.');
-    if (!acessos.length) return setErro('Escolha pelo menos uma empresa.');
+    if (!nome.trim()) return setErro(tr('Informe o nome da pessoa.'));
+    if (!/^\S+@\S+\.\S+$/.test(email.trim())) return setErro(tr('Informe um e-mail válido.'));
+    if (senha.length < 6) return setErro(tr('A senha provisória precisa ter pelo menos 6 caracteres.'));
+    if (!acessos.length) return setErro(tr('Escolha pelo menos uma empresa.'));
     setEnviando(true);
     try {
       const r = await definirAcessos({ nome, email, senha, acessos });
       const quem = email.trim().toLowerCase();
       const msg = r.jaTinhaConta
-        ? `${quem} já tinha login na ML Softwares. O acesso foi liberado e a pessoa entra com a senha que já usa.`
-        : `Passe para a pessoa:\n\nE-mail: ${quem}\nSenha provisória: ${senha}\n\nNo primeiro acesso ela cria a própria senha.`;
-      Alert.alert('Acesso liberado', msg);
+        ? tr('{0} já tinha login na ML Softwares. O acesso foi liberado e a pessoa entra com a senha que já usa.', quem)
+        : tr('Passe para a pessoa:\n\nE-mail: {0}\nSenha provisória: {1}\n\nNo primeiro acesso ela cria a própria senha.', quem, senha);
+      Alert.alert(tr('Acesso liberado'), msg);
       router.back();
     } catch (e) {
       setErro(mensagemErro(e));
@@ -64,14 +65,14 @@ export default function NovoAcesso() {
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView contentContainerStyle={{ padding: 16 }} keyboardShouldPersistTaps="handled">
         <Card>
-          <Campo label="Nome da pessoa *" value={nome} onChangeText={setNome} placeholder="Nome do usuário" />
-          <Campo label="E-mail (login) *" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" autoCorrect={false} />
-          <Campo label="Senha provisória *" value={senha} onChangeText={setSenha} autoCapitalize="none" autoCorrect={false} placeholder="Mínimo de 6 caracteres" />
-          <Botao label="Gerar outra senha" variante="secundario" icon="refresh" onPress={() => setSenha(gerarSenhaProvisoria())} />
+          <Campo label={tr('Nome da pessoa *')} value={nome} onChangeText={setNome} placeholder={tr('Nome do usuário')} />
+          <Campo label={tr('E-mail (login) *')} value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" autoCorrect={false} />
+          <Campo label={tr('Senha provisória *')} value={senha} onChangeText={setSenha} autoCapitalize="none" autoCorrect={false} placeholder={tr('Mínimo de 6 caracteres')} />
+          <Botao label={tr('Gerar outra senha')} variante="secundario" icon="refresh" onPress={() => setSenha(gerarSenhaProvisoria())} />
         </Card>
 
         <Card style={{ marginTop: 12 }}>
-          <Rotulo>Empresas com acesso *</Rotulo>
+          <Rotulo>{tr('Empresas com acesso *')}</Rotulo>
           {empresas ? (
             <EscolhaEmpresas empresas={empresas} papeis={papeis} onChange={setPapeis} />
           ) : (
@@ -82,7 +83,7 @@ export default function NovoAcesso() {
         {enviando ? (
           <ActivityIndicator color={colors.primary} style={{ marginTop: 24 }} />
         ) : (
-          <Botao label="Liberar acesso" icon="person-add" onPress={salvar} style={{ marginTop: 20 }} />
+          <Botao label={tr('Liberar acesso')} icon="person-add" onPress={salvar} style={{ marginTop: 20 }} />
         )}
       </ScrollView>
     </KeyboardAvoidingView>

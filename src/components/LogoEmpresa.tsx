@@ -1,7 +1,8 @@
 import { Image } from 'expo-image';
-import { StyleSheet, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import { useDados } from '../lib/store';
-import { colors } from '../theme';
+import { colors, criarEstilos } from '../theme';
+import { tr } from '../lib/idioma';
 
 const iniciais = (nome: string) => {
   const p = nome.trim().split(/\s+/).filter((x) => /[\p{L}\p{N}]/u.test(x));
@@ -14,7 +15,7 @@ export function LogoEmpresa({ tamanho, raio = 10 }: { tamanho: number; raio?: nu
   const caixa = { width: tamanho, height: tamanho, borderRadius: raio };
   if (!loja.logo) {
     return (
-      <View style={[st.caixa, caixa]} accessibilityLabel={`Empresa ${loja.nome}`}>
+      <View style={[st.caixa, caixa]} accessibilityLabel={tr('Empresa {0}', loja.nome)}>
         <Text style={{ color: colors.primary, fontWeight: '800', fontSize: tamanho * 0.38 }}>{iniciais(loja.nome || '')}</Text>
       </View>
     );
@@ -27,9 +28,9 @@ export function LogoEmpresa({ tamanho, raio = 10 }: { tamanho: number; raio?: nu
   );
 }
 
-const st = StyleSheet.create({
+const st = criarEstilos(() => ({
   caixa: {
     alignItems: 'center', justifyContent: 'center', overflow: 'hidden', borderWidth: 1,
     borderColor: colors.primary + '55', backgroundColor: colors.card,
   },
-});
+}));

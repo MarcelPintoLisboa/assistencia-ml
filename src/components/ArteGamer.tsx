@@ -1,7 +1,7 @@
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { StyleSheet, View, type DimensionValue } from 'react-native';
-import { colors, degradeGamer } from '../theme';
+import { colors, criarEstilos, degradeGamer } from '../theme';
 
 type Simbolo =
   | { tipo: 'io'; nome: React.ComponentProps<typeof Ionicons>['name'] }
@@ -77,12 +77,12 @@ export function ArteGamer({ simbolos = true, grade = true, escurecer = true }: {
         })}
 
       {escurecer && (
-        <LinearGradient colors={['transparent', 'rgba(4,6,15,0.45)', colors.bg]} locations={[0.45, 0.8, 1]} style={StyleSheet.absoluteFill} />
+        <LinearGradient colors={[colors.bg + '00', colors.sombraArte, colors.bg]} locations={[0.45, 0.8, 1]} style={StyleSheet.absoluteFill} />
       )}
     </View>
   );
 }
 
-const st = StyleSheet.create({
+const st = criarEstilos(() => ({
   brilho: { position: 'absolute', aspectRatio: 1, borderRadius: 9999 },
-});
+}));

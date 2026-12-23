@@ -1,8 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { compartilharPdf, imprimir } from '../lib/imprimir';
-import { colors, radius } from '../theme';
+import { colors, criarEstilos, radius } from '../theme';
 import { toque } from './ui';
+import { tr } from '../lib/idioma';
 
 type IconName = keyof typeof Ionicons.glyphMap;
 
@@ -31,7 +32,7 @@ export function ListaDocumentos({ docs }: { docs: Doc[] }) {
           <Pressable
             hitSlop={8}
             style={st.acao}
-            accessibilityLabel={`Imprimir ${d.titulo}`}
+            accessibilityLabel={tr('Imprimir {0}', d.titulo)}
             onPress={() => {
               toque();
               imprimir(d.html());
@@ -42,7 +43,7 @@ export function ListaDocumentos({ docs }: { docs: Doc[] }) {
           <Pressable
             hitSlop={8}
             style={st.acao}
-            accessibilityLabel={`Compartilhar PDF de ${d.titulo}`}
+            accessibilityLabel={tr('Compartilhar PDF de {0}', d.titulo)}
             onPress={() => {
               toque();
               compartilharPdf(d.html(), d.titulo);
@@ -56,7 +57,7 @@ export function ListaDocumentos({ docs }: { docs: Doc[] }) {
   );
 }
 
-const st = StyleSheet.create({
+const st = criarEstilos(() => ({
   doc: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -79,4 +80,4 @@ const st = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-});
+}));

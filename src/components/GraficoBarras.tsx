@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { colors } from '../theme';
+import { Pressable, Text, View } from 'react-native';
+import { colors, criarEstilos } from '../theme';
+import { tr } from '../lib/idioma';
 
 export interface Barra {
   label: string;
@@ -28,11 +29,11 @@ export function GraficoBarras({ dados, formatar }: { dados: Barra[]; formatar: (
               <Text style={{ color: colors.text, fontWeight: '700' }}>{formatar(p.valor)}</Text>
             </>
           ) : (
-            'Toque numa coluna para ver o valor'
+            tr('Toque numa coluna para ver o valor')
           )}
         </Text>
         <Pressable onPress={() => setTabela(!tabela)} hitSlop={8}>
-          <Text style={st.link}>{tabela ? 'Ver gráfico' : 'Ver tabela'}</Text>
+          <Text style={st.link}>{tabela ? tr('Ver gráfico') : tr('Ver tabela')}</Text>
         </Pressable>
       </View>
       {tabela ? (
@@ -74,7 +75,7 @@ export function GraficoBarras({ dados, formatar }: { dados: Barra[]; formatar: (
   );
 }
 
-const st = StyleSheet.create({
+const st = criarEstilos(() => ({
   cab: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8, gap: 8 },
   info: { color: colors.textMuted, fontSize: 12, flex: 1 },
   link: { color: colors.primary, fontSize: 12, fontWeight: '600' },
@@ -83,4 +84,4 @@ const st = StyleSheet.create({
   rot: { flex: 1, textAlign: 'center', color: colors.textMuted, fontSize: 10 },
   tr: { flexDirection: 'row', paddingVertical: 7, borderBottomWidth: 1, borderBottomColor: colors.border },
   td: { flex: 1, color: colors.text, fontSize: 13, textAlign: 'right', fontVariant: ['tabular-nums'] },
-});
+}));

@@ -1,13 +1,14 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { FlatList, Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Badge, Botao, Busca, CabecalhoTela, Vazio } from '../../components/ui';
 import { fmtDataHora, fmtMoeda, mesmoDia, PAGAMENTO } from '../../lib/format';
 import { useDeitado, useDesktop, useGrade } from '../../lib/desktop';
 import { useDados } from '../../lib/store';
-import { colors, radius } from '../../theme';
+import { colors, criarEstilos, radius } from '../../theme';
+import { tr } from '../../lib/idioma';
 
 export default function Vendas() {
   const insets = useSafeAreaInsets();
@@ -28,20 +29,20 @@ export default function Vendas() {
 
   const topo = (
       <View style={g.conteudo}>
-        <CabecalhoTela titulo="Vendas" botao={{ label: desktop ? 'Nova venda (F3)' : 'Nova venda', icon: 'cart', onPress: () => router.push('/venda/nova') }} />
+        <CabecalhoTela titulo={tr('Vendas')} botao={{ label: desktop ? tr('Nova venda (F3)') : tr('Nova venda'), icon: 'cart', onPress: () => router.push('/venda/nova') }} />
         {ehAdmin && (
           <View style={st.atalhos}>
-            <Atalho icon="stats-chart" label="Indicadores de vendas" sub="Faturamento, lucro e mais vendidos" onPress={() => router.push('/admin')} />
+            <Atalho icon="stats-chart" label={tr('Indicadores de vendas')} sub={tr('Faturamento, lucro e mais vendidos')} onPress={() => router.push('/admin')} />
           </View>
         )}
         <View style={st.hoje}>
           <Ionicons name="today-outline" size={18} color={colors.primary} />
           <Text style={{ color: colors.text, flex: 1 }}>
-            Hoje: <Text style={{ fontWeight: '800' }}>{hoje.length}</Text> venda(s)
+            {tr('Hoje: ')}<Text style={{ fontWeight: '800' }}>{hoje.length}</Text>{tr(' venda(s)')}
           </Text>
           {ehAdmin && <Text style={{ color: colors.primary, fontWeight: '800' }}>{fmtMoeda(hoje.reduce((t, v) => t + v.total, 0))}</Text>}
         </View>
-        <Busca value={busca} onChangeText={setBusca} placeholder="Buscar por nº, cliente ou produto" />
+        <Busca value={busca} onChangeText={setBusca} placeholder={tr('Buscar por nº, cliente ou produto')} />
       </View>
   );
 
@@ -68,14 +69,14 @@ export default function Vendas() {
               </View>
               <View style={{ flex: 1, gap: 2 }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                  <Text style={st.num}>VENDA #{String(v.numero).padStart(4, '0')}</Text>
-                  {v.status === 'cancelada' && <Badge label="Cancelada" color={colors.critical} icon="close-circle-outline" />}
+                  <Text style={st.num}>{tr('VENDA #')}{String(v.numero).padStart(4, '0')}</Text>
+                  {v.status === 'cancelada' && <Badge label={tr('Cancelada')} color={colors.critical} icon="close-circle-outline" />}
                 </View>
                 <Text style={st.titulo} numberOfLines={desktop ? 1 : 2}>
                   {v.itens.map((i) => (i.qtd > 1 ? `${i.qtd}× ${i.nome}` : i.nome)).join(', ')}
                 </Text>
                 <Text style={st.sub}>
-                  {cliente(v.clienteId)?.nome ?? 'Consumidor'} · {PAGAMENTO[v.pagamento]} · {fmtDataHora(v.data)}
+                  {cliente(v.clienteId)?.nome ?? tr('Consumidor')} · {tr(PAGAMENTO[v.pagamento])} · {fmtDataHora(v.data)}
                 </Text>
                 {!desktop && <Text style={st.total}>{fmtMoeda(v.total)}</Text>}
               </View>
@@ -85,8 +86,8 @@ export default function Vendas() {
           );
         }}
         ListEmptyComponent={
-          <Vazio icon="cart-outline" texto="Nenhuma venda registrada ainda.">
-            <Botao label="Nova venda" icon="add" onPress={() => router.push('/venda/nova')} />
+          <Vazio icon="cart-outline" texto={tr('Nenhuma venda registrada ainda.')}>
+            <Botao label={tr('Nova venda')} icon="add" onPress={() => router.push('/venda/nova')} />
           </Vazio>
         }
       />
@@ -108,7 +109,7 @@ function Atalho({ icon, label, sub, onPress, alerta }: { icon: keyof typeof Ioni
   );
 }
 
-const st = StyleSheet.create({
+const st = criarEstilos(() => ({
   h1: { color: colors.text, fontSize: 26, fontWeight: '800', marginBottom: 12 },
   atalhos: { flexDirection: 'row', gap: 10, marginBottom: 10 },
   atalho: {
@@ -147,4 +148,4 @@ const st = StyleSheet.create({
   titulo: { color: colors.text, fontWeight: '700', fontSize: 14 },
   sub: { color: colors.textSec, fontSize: 12 },
   total: { color: colors.text, fontWeight: '800', fontSize: 15 },
-});
+}));

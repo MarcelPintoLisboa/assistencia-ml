@@ -2,10 +2,10 @@
   "expo": {
     "name": "Assistência ML",
     "slug": "assistencia-ml",
-    "version": "1.11.2",
+    "version": "1.12.0",
     "orientation": "default",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "dark",
+    "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.assistenciaml.app",

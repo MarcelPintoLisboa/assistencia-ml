@@ -5,7 +5,8 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Botao } from '../../components/ui';
 import { novoModelo, TAMANHOS } from '../../lib/etiqueta';
 import { useDados } from '../../lib/store';
-import { colors, radius } from '../../theme';
+import { colors, criarEstilos, radius } from '../../theme';
+import { tr } from '../../lib/idioma';
 
 export default function Modelos() {
   const { modelos, salvarModelo } = useDados();
@@ -18,11 +19,10 @@ export default function Modelos() {
 
   return (
     <>
-      <Stack.Screen options={{ title: 'Modelos de etiqueta' }} />
+      <Stack.Screen options={{ title: tr('Modelos de etiqueta') }} />
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40 }}>
         <Text style={st.intro}>
-          Personalize as etiquetas com sua logo, uma imagem de fundo, cores e o tamanho do papel. Crie quantos modelos quiser
-          (ex.: um para drones e outro para games).
+          {tr('Personalize as etiquetas com sua logo, uma imagem de fundo, cores e o tamanho do papel. Crie quantos modelos quiser (ex.: um para drones e outro para games).')}
         </Text>
         {modelos.map((m) => (
           <Pressable
@@ -42,20 +42,20 @@ export default function Modelos() {
               <Text style={st.nome}>{m.nome}</Text>
               <Text style={st.sub}>
                 {TAMANHOS[m.tamanho].label}
-                {m.logo ? ' · com logo' : ''}
-                {m.fundo ? ' · com fundo' : ''}
+                {m.logo ? tr(' · com logo') : ''}
+                {m.fundo ? tr(' · com fundo') : ''}
               </Text>
             </View>
             <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
           </Pressable>
         ))}
-        <Botao label="Novo modelo" icon="add" onPress={criar} style={{ marginTop: 12 }} />
+        <Botao label={tr('Novo modelo')} icon="add" onPress={criar} style={{ marginTop: 12 }} />
       </ScrollView>
     </>
   );
 }
 
-const st = StyleSheet.create({
+const st = criarEstilos(() => ({
   intro: { color: colors.textSec, fontSize: 14, lineHeight: 20, marginBottom: 16 },
   item: {
     flexDirection: 'row',
@@ -79,4 +79,4 @@ const st = StyleSheet.create({
   },
   nome: { color: colors.text, fontWeight: '700', fontSize: 15 },
   sub: { color: colors.textSec, fontSize: 12, marginTop: 2 },
-});
+}));

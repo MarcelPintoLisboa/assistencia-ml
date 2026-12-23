@@ -1,14 +1,15 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, Stack } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { Botao, Busca, Campo, Card, Chips, Rotulo, s as ui, Titulo, toque } from '../../components/ui';
 import { fmtMoeda, PAGAMENTO, parseMoeda } from '../../lib/format';
 import { useDesktop, useDuasColunas } from '../../lib/desktop';
 import { itensSemEstoque } from '../../lib/estoque';
 import { useDados } from '../../lib/store';
 import type { FormaPagamento, ItemVenda } from '../../lib/types';
-import { colors, radius } from '../../theme';
+import { colors, criarEstilos, radius } from '../../theme';
+import { tr } from '../../lib/idioma';
 
 export default function NovaVenda() {
   const { produtos, tipo, clientes, registrarVenda, salvarCliente } = useDados();
@@ -42,13 +43,13 @@ export default function NovaVenda() {
     if (!p) return;
     // nunca coloca no carrinho mais do que há em estoque
     if (p.estoque <= 0) {
-      return Alert.alert('Sem estoque', `${p.nome} está sem estoque e não pode ser vendido. Adicione o estoque antes de vender.`, [
-        { text: 'Voltar', style: 'cancel' },
-        { text: 'Adicionar estoque', onPress: () => router.push({ pathname: '/produtos/editar', params: { id: p.id } }) },
+      return Alert.alert(tr('Sem estoque'), tr('{0} está sem estoque e não pode ser vendido. Adicione o estoque antes de vender.', p.nome), [
+        { text: tr('Voltar'), style: 'cancel' },
+        { text: tr('Adicionar estoque'), onPress: () => router.push({ pathname: '/produtos/editar', params: { id: p.id } }) },
       ]);
     }
     if (qtdNoCarrinho(pid) >= p.estoque) {
-      return Alert.alert('Estoque insuficiente', `Só há ${p.estoque} unidade(s) de ${p.nome} em estoque.`);
+      return Alert.alert(tr('Estoque insuficiente'), tr('Só há {0} unidade(s) de {1} em estoque.', p.estoque, p.nome));
     }
     toque();
     setItens((l) =>
@@ -63,15 +64,15 @@ export default function NovaVenda() {
     const item = itens[idx];
     const p = produtos.find((x) => x.id === item?.produtoId);
     if (delta > 0 && (!p || item.qtd + delta > p.estoque)) {
-      return Alert.alert('Estoque insuficiente', `Só há ${p?.estoque ?? 0} unidade(s) de ${item?.nome} em estoque.`);
+      return Alert.alert(tr('Estoque insuficiente'), tr('Só há {0} unidade(s) de {1} em estoque.', p?.estoque ?? 0, item?.nome));
     }
     setItens((l) => l.map((i, k) => (k === idx ? { ...i, qtd: i.qtd + delta } : i)).filter((i) => i.qtd > 0));
   };
 
   const finalizar = async () => {
-    if (!itens.length) return Alert.alert('Venda vazia', 'Adicione pelo menos um produto.');
+    if (!itens.length) return Alert.alert(tr('Venda vazia'), tr('Adicione pelo menos um produto.'));
     const semEstoque = itensSemEstoque(itens, produtos);
-    if (semEstoque.length) return Alert.alert('Estoque insuficiente', `Não há estoque suficiente de: ${semEstoque.join(', ')}.`);
+    if (semEstoque.length) return Alert.alert(tr('Estoque insuficiente'), tr('Não há estoque suficiente de: {0}.', semEstoque.join(', ')));
     let cid = clienteId;
     if (!cid && nomeNovo.trim()) {
       const c = await salvarCliente({ nome: nomeNovo.trim(), telefone: '', email: '', endereco: '', notas: '' });
@@ -91,14 +92,14 @@ export default function NovaVenda() {
       observacoes: obs.trim(),
       });
     } catch (e) {
-      return Alert.alert('Venda não registrada', String((e as Error).message));
+      return Alert.alert(tr('Venda não registrada'), String((e as Error).message));
     }
     router.replace({ pathname: '/venda/[id]', params: { id: v.id, nova: '1' } });
   };
 
   const listaProdutos = (
     <>
-        <Busca value={busca} onChangeText={setBusca} placeholder="Buscar produto, marca ou SKU" />
+        <Busca value={busca} onChangeText={setBusca} placeholder={tr('Buscar produto, marca ou SKU')} />
         <View style={{ marginTop: 10, gap: 8 }}>
           {disponiveis.map((p) => {
             const noCarrinho = qtdNoCarrinho(p.id);
@@ -110,8 +111,8 @@ export default function NovaVenda() {
                     {p.nome}
                   </Text>
                   <Text style={{ color: p.estoque <= 0 ? colors.critical : colors.textSec, fontSize: 12 }}>
-                    {p.estoque <= 0 ? 'Sem estoque · toque para adicionar' : `${p.estoque} em estoque`}
-                    {p.usado ? ' · usado' : ' · novo'}
+                    {p.estoque <= 0 ? tr('Sem estoque · toque para adicionar') : tr('{0} em estoque', p.estoque)}
+                    {p.usado ? tr(' · usado') : tr(' · novo')}
                   </Text>
                 </View>
                 <Text style={{ color: colors.text, fontWeight: '800' }}>{fmtMoeda(p.preco)}</Text>
@@ -127,9 +128,9 @@ export default function NovaVenda() {
           })}
           {disponiveis.length === 0 && (
             <Text style={{ color: colors.textSec }}>
-              Nenhum produto encontrado.{' '}
+              {tr('Nenhum produto encontrado.')}{' '}
               <Text style={{ color: colors.primary, fontWeight: '700' }} onPress={() => router.push('/produtos/editar')}>
-                Cadastrar produto
+                {tr('Cadastrar produto')}
               </Text>
             </Text>
           )}
@@ -138,16 +139,16 @@ export default function NovaVenda() {
   );
   const fechamento = (
     <>
-        <Titulo>Carrinho</Titulo>
+        <Titulo>{tr('Carrinho')}</Titulo>
         <Card>
           {itens.length === 0 ? (
-            <Text style={{ color: colors.textSec }}>{desktop ? 'Clique nos produtos ao lado para adicionar.' : duas ? 'Toque nos produtos ao lado para adicionar.' : 'Toque nos produtos acima para adicionar.'}</Text>
+            <Text style={{ color: colors.textSec }}>{desktop ? tr('Clique nos produtos ao lado para adicionar.') : duas ? tr('Toque nos produtos ao lado para adicionar.') : tr('Toque nos produtos acima para adicionar.')}</Text>
           ) : (
             itens.map((i, idx) => (
               <View key={i.produtoId} style={st.linha}>
                 <View style={{ flex: 1 }}>
                   <Text style={{ color: colors.text, fontWeight: '600' }}>{i.nome}</Text>
-                  <Text style={{ color: colors.textSec, fontSize: 12 }}>{fmtMoeda(i.precoUnit)} cada</Text>
+                  <Text style={{ color: colors.textSec, fontSize: 12 }}>{fmtMoeda(i.precoUnit)}{tr(' cada')}</Text>
                 </View>
                 <Pressable hitSlop={8} onPress={() => mudarQtd(idx, -1)} style={st.passo}>
                   <Ionicons name="remove" size={16} color={colors.primary} />
@@ -161,31 +162,31 @@ export default function NovaVenda() {
             ))
           )}
           <View style={{ marginTop: 12 }}>
-            <Campo label="Desconto (R$)" value={desconto} onChangeText={setDesconto} keyboardType="decimal-pad" placeholder="0,00" />
+            <Campo label={tr('Desconto (R$)')} value={desconto} onChangeText={setDesconto} keyboardType="decimal-pad" placeholder="0,00" />
           </View>
           <View style={st.totalRow}>
-            <Text style={{ color: colors.textSec }}>Subtotal {fmtMoeda(subtotal)}{desc ? `  ·  Desconto ${fmtMoeda(desc)}` : ''}</Text>
+            <Text style={{ color: colors.textSec }}>{tr('Subtotal ')}{fmtMoeda(subtotal)}{desc ? tr('  ·  Desconto {0}', fmtMoeda(desc)) : ''}</Text>
           </View>
           <View style={st.totalRow}>
-            <Text style={{ color: colors.text, fontSize: 16, fontWeight: '700' }}>Total</Text>
+            <Text style={{ color: colors.text, fontSize: 16, fontWeight: '700' }}>{tr('Total')}</Text>
             <Text style={{ color: colors.primary, fontSize: 24, fontWeight: '900' }}>{fmtMoeda(total)}</Text>
           </View>
         </Card>
 
-        <Titulo>Pagamento</Titulo>
+        <Titulo>{tr('Pagamento')}</Titulo>
         <Card>
           <Chips opcoes={(Object.keys(PAGAMENTO) as FormaPagamento[]).map((p) => ({ value: p, label: PAGAMENTO[p] }))} valor={pagamento} onChange={setPagamento} />
           {pagamento === 'parcelado' && (
             <>
-              <Rotulo>Parcelas</Rotulo>
+              <Rotulo>{tr('Parcelas')}</Rotulo>
               <Chips opcoes={[2, 3, 4, 5, 6, 10, 12].map((n) => ({ value: n, label: `${n}× ${fmtMoeda(total / n)}` }))} valor={parcelas} onChange={setParcelas} />
             </>
           )}
-          <Rotulo>Garantia</Rotulo>
-          <Chips opcoes={[0, 30, 90, 180, 365].map((d) => ({ value: d, label: d === 0 ? 'Fabricante' : `${d} dias` }))} valor={garantia} onChange={setGarantia} />
+          <Rotulo>{tr('Garantia')}</Rotulo>
+          <Chips opcoes={[0, 30, 90, 180, 365].map((d) => ({ value: d, label: d === 0 ? tr('Fabricante') : tr('{0} dias', d) }))} valor={garantia} onChange={setGarantia} />
         </Card>
 
-        <Titulo>Cliente (opcional)</Titulo>
+        <Titulo>{tr('Cliente (opcional)')}</Titulo>
         <Card>
           {clientes.length > 0 && (
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, marginBottom: 12 }}>
@@ -200,17 +201,17 @@ export default function NovaVenda() {
               ))}
             </ScrollView>
           )}
-          {!clienteId && <Campo label="Ou digite o nome de um cliente novo" value={nomeNovo} onChangeText={setNomeNovo} />}
-          <Campo label="Observações" value={obs} onChangeText={setObs} multiline placeholder="Nº de série, cor, condições…" />
+          {!clienteId && <Campo label={tr('Ou digite o nome de um cliente novo')} value={nomeNovo} onChangeText={setNomeNovo} />}
+          <Campo label={tr('Observações')} value={obs} onChangeText={setObs} multiline placeholder={tr('Nº de série, cor, condições…')} />
         </Card>
 
-        <Botao label={`Finalizar venda · ${fmtMoeda(total)}`} icon="checkmark-done" onPress={finalizar} style={{ marginTop: 24 }} />
+        <Botao label={tr('Finalizar venda · {0}', fmtMoeda(total))} icon="checkmark-done" onPress={finalizar} style={{ marginTop: 24 }} />
     </>
   );
 
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <Stack.Screen options={{ title: desktop ? 'Nova venda (F3)' : 'Nova venda', ...(desktop && { contentStyle: { backgroundColor: colors.bg } }) }} />
+      <Stack.Screen options={{ title: desktop ? tr('Nova venda (F3)') : tr('Nova venda'), ...(desktop && { contentStyle: { backgroundColor: colors.bg } }) }} />
       {duas ? (
         // Desktop, tablet e celular deitado: produtos à esquerda e carrinho/pagamento fixos à direita, como um caixa
         <View style={{ flex: 1, flexDirection: 'row' }}>
@@ -231,7 +232,7 @@ export default function NovaVenda() {
   );
 }
 
-const st = StyleSheet.create({
+const st = criarEstilos(() => ({
   ladoCaixa: { backgroundColor: colors.bgAlt, borderLeftWidth: 1, borderLeftColor: colors.border },
   prod: {
     flexDirection: 'row',
@@ -247,4 +248,4 @@ const st = StyleSheet.create({
   linha: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: colors.border },
   passo: { width: 28, height: 28, borderRadius: 14, borderWidth: 1, borderColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
   totalRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 4 },
-});
+}));

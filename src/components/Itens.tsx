@@ -1,11 +1,12 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import React, { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { diasEntre, fmtData, fmtHora, PRIORIDADE, STATUS, TIPO_AG } from '../lib/format';
 import type { Agendamento, Cliente, OrdemServico } from '../lib/types';
-import { colors, radius } from '../theme';
+import { colors, criarEstilos, radius } from '../theme';
 import { Badge, toque } from './ui';
+import { tr } from '../lib/idioma';
 
 export function estaAtrasada(o: OrdemServico) {
   return (
@@ -27,21 +28,21 @@ export function OrdemItem({ o, cliente }: { o: OrdemServico; cliente?: Cliente }
       <View style={[s.faixa, { backgroundColor: st.color }]} />
       <View style={{ flex: 1, gap: 6 }}>
         <View style={s.topo}>
-          <Text style={s.numero}>OS #{String(o.numero).padStart(4, '0')}</Text>
-          <Badge label={st.label} color={st.color} icon={st.icon} />
+          <Text style={s.numero}>{tr('OS #')}{String(o.numero).padStart(4, '0')}</Text>
+          <Badge label={tr(st.label)} color={st.color} icon={st.icon} />
         </View>
         <Text style={s.titulo} numberOfLines={1}>
-          {o.tipoEquipamento} · {o.marca} {o.modelo}
+          {tr(o.tipoEquipamento)} · {o.marca} {o.modelo}
         </Text>
         <Text style={s.sub} numberOfLines={1}>
-          {cliente?.nome ?? 'Cliente removido'} — {o.defeito}
+          {cliente?.nome ?? tr('Cliente removido')} — {o.defeito}
         </Text>
         <View style={s.rodape}>
           <Meta icon="log-in-outline" txt={fmtData(o.dataEntrada)} />
           {o.previsaoEntrega && (
             <Meta
               icon={atrasada ? 'alert-circle' : 'time-outline'}
-              txt={atrasada ? `Atrasada ${diasEntre(new Date(o.previsaoEntrega), new Date())}d` : fmtData(o.previsaoEntrega)}
+              txt={atrasada ? tr('Atrasada {0}d', diasEntre(new Date(o.previsaoEntrega), new Date())) : fmtData(o.previsaoEntrega)}
               cor={atrasada ? colors.critical : undefined}
             />
           )}
@@ -49,7 +50,7 @@ export function OrdemItem({ o, cliente }: { o: OrdemServico; cliente?: Cliente }
             <Meta icon="list-outline" txt={`${feitos}/${o.procedimentos.length}`} />
           )}
           {(o.prioridade === 'alta' || o.prioridade === 'urgente') && (
-            <Meta icon="flag" txt={PRIORIDADE[o.prioridade].label} cor={PRIORIDADE[o.prioridade].color} />
+            <Meta icon="flag" txt={tr(PRIORIDADE[o.prioridade].label)} cor={PRIORIDADE[o.prioridade].color} />
           )}
         </View>
       </View>
@@ -92,8 +93,8 @@ export function AgendamentoItem({
       <View style={{ flex: 1, gap: 3 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
           <Ionicons name={tipo.icon} size={14} color={colors.primary} />
-          <Text style={s.tipo}>{tipo.label}</Text>
-          {passou && <Badge label="Pendente" color={colors.critical} icon="alert-circle" />}
+          <Text style={s.tipo}>{tr(tipo.label)}</Text>
+          {passou && <Badge label={tr('Pendente')} color={colors.critical} icon="alert-circle" />}
         </View>
         <Text style={[s.titulo, a.concluido && { textDecorationLine: 'line-through' }]} numberOfLines={1}>
           {a.titulo}
@@ -106,7 +107,7 @@ export function AgendamentoItem({
           toque();
           onToggle();
         }}
-        accessibilityLabel={a.concluido ? 'Marcar como pendente' : 'Marcar como concluído'}
+        accessibilityLabel={a.concluido ? tr('Marcar como pendente') : tr('Marcar como concluído')}
       >
         <Ionicons
           name={a.concluido ? 'checkmark-circle' : 'ellipse-outline'}
@@ -118,7 +119,7 @@ export function AgendamentoItem({
   );
 }
 
-const s = StyleSheet.create({
+const s = criarEstilos(() => ({
   item: {
     flexDirection: 'row',
     gap: 12,
@@ -146,4 +147,4 @@ const s = StyleSheet.create({
   horaTxt: { color: colors.primary, fontSize: 15, fontWeight: '800', fontVariant: ['tabular-nums'] },
   horaData: { color: colors.textSec, fontSize: 11, marginTop: 2 },
   tipo: { color: colors.textSec, fontSize: 12, fontWeight: '600' },
-});
+}));

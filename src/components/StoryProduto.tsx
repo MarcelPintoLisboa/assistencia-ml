@@ -6,7 +6,7 @@ import { MODELOS_CONSOLE } from '../lib/fichas';
 import { linkWhatsapp } from '../lib/contato';
 import { useDados } from '../lib/store';
 import type { DadosLoja, Produto } from '../lib/types';
-import { colors } from '../theme';
+import { coresEscuras as colors } from '../theme';
 
 /** Proporção do story do Instagram (1080 × 1920). O layout é desenhado numa grade de 360 × 640 unidades. */
 export const STORY = { w: 360, h: 640 };

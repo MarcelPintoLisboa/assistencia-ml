@@ -3,13 +3,14 @@ import { Image } from 'expo-image';
 import { ArteGamer } from './ArteGamer';
 import React, { useState } from 'react';
 import {
-  ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
+  ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../lib/auth';
 import { useDeitado } from '../lib/desktop';
 import { mensagemErro } from '../lib/supabase';
-import { colors, radius } from '../theme';
+import { colors, criarEstilos, radius } from '../theme';
+import { tr } from '../lib/idioma';
 
 // Tela de entrada (aparece quando não há usuário logado)
 export default function Login() {
@@ -23,8 +24,8 @@ export default function Login() {
 
   const enviar = async () => {
     setErro('');
-    if (!/^\S+@\S+\.\S+$/.test(email.trim())) return setErro('Informe um e-mail válido.');
-    if (senha.length < 6) return setErro('A senha precisa ter pelo menos 6 caracteres.');
+    if (!/^\S+@\S+\.\S+$/.test(email.trim())) return setErro(tr('Informe um e-mail válido.'));
+    if (senha.length < 6) return setErro(tr('A senha precisa ter pelo menos 6 caracteres.'));
     setEnviando(true);
     try {
       await entrar(email, senha);
@@ -44,23 +45,23 @@ export default function Login() {
             <Image source={require('../../assets/logo.png')} style={[s.logo, deitado && { width: 90, height: 90, borderRadius: 20 }]} contentFit="cover" accessibilityLabel="Logo" />
           </View>
           <Text style={s.app}>Assistência ML</Text>
-          <Text style={s.sub}>Ordens, clientes e vendas salvos na nuvem.</Text>
+          <Text style={s.sub}>{tr('Ordens, clientes e vendas salvos na nuvem.')}</Text>
 
           <View style={s.card}>
-            <Text style={s.titulo}>Entrar</Text>
+            <Text style={s.titulo}>{tr('Entrar')}</Text>
 
-            <Text style={s.label}>E-mail</Text>
+            <Text style={s.label}>{tr('E-mail')}</Text>
             <TextInput
-              style={s.input} value={email} onChangeText={setEmail} placeholder="voce@exemplo.com"
+              style={s.input} value={email} onChangeText={setEmail} placeholder={tr('voce@exemplo.com')}
               keyboardType="email-address" autoCapitalize="none" autoCorrect={false} autoComplete="email"
               textContentType="emailAddress" placeholderTextColor={colors.textMuted}
             />
 
-            <Text style={s.label}>Senha</Text>
+            <Text style={s.label}>{tr('Senha')}</Text>
             <View style={s.senhaBox}>
               <TextInput
                 style={[s.input, { flex: 1, borderWidth: 0, marginBottom: 0 }]} value={senha} onChangeText={setSenha}
-                placeholder="mínimo 6 caracteres" secureTextEntry={!verSenha} autoCapitalize="none"
+                placeholder={tr('mínimo 6 caracteres')} secureTextEntry={!verSenha} autoCapitalize="none"
                 textContentType="password" placeholderTextColor={colors.textMuted}
                 onSubmitEditing={enviar} returnKeyType="go"
               />
@@ -72,12 +73,11 @@ export default function Login() {
             {erro ? <Text style={s.erro}>{erro}</Text> : null}
 
             <Pressable onPress={enviar} disabled={enviando} style={({ pressed }) => [s.botao, (pressed || enviando) && { opacity: 0.8 }]}>
-              {enviando ? <ActivityIndicator color={colors.bg} /> : <Text style={s.botaoTxt}>Entrar</Text>}
+              {enviando ? <ActivityIndicator color={colors.bg} /> : <Text style={s.botaoTxt}>{tr('Entrar')}</Text>}
             </Pressable>
 
             <Text style={s.trocar}>
-              Sem acesso? O administrador libera seu e-mail com uma senha provisória. No primeiro acesso você cria a sua
-              própria senha.
+              {tr('Sem acesso? O administrador libera seu e-mail com uma senha provisória. No primeiro acesso você cria a sua própria senha.')}
             </Text>
           </View>
           <Text style={s.rodape}>ML Softwares</Text>
@@ -87,7 +87,7 @@ export default function Login() {
   );
 }
 
-const s = StyleSheet.create({
+const s = criarEstilos(() => ({
   scroll: { flexGrow: 1, justifyContent: 'center', padding: 20, width: '100%', maxWidth: 480, alignSelf: 'center' },
   marca: {
     width: '100%', height: 230, borderRadius: radius.lg, marginBottom: 18, overflow: 'hidden',
@@ -112,4 +112,4 @@ const s = StyleSheet.create({
   botaoTxt: { color: colors.bg, fontWeight: '800', fontSize: 16 },
   trocar: { textAlign: 'center', color: colors.textSec, marginTop: 16, fontSize: 13, lineHeight: 19 },
   rodape: { color: colors.textMuted, textAlign: 'center', marginTop: 20, fontSize: 12 },
-});
+}));
