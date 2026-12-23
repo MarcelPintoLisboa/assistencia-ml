@@ -7,6 +7,7 @@ Workflow: `.github/workflows/build-instaladores.yml`
 - **Manual:** GitHub → aba **Actions** → *Gerar instaladores (APK e IPA)* → **Run workflow**.
   Os arquivos ficam em **Artifacts** no fim da execução (`android-apk` e `ios-ipa`).
 - **Por versão:** crie e envie uma tag — os arquivos também vão para uma **Release**:
+  A Release sai com o APK e o instalador do Windows; o IPA é anexado depois, porque o iPhone depende da fila de Macs do GitHub. Se só o iOS falhar, abra a execução e use **Re-run failed jobs**.
   ```bash
   git tag v1.0.0 && git push origin v1.0.0
   ```

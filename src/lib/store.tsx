@@ -27,6 +27,8 @@ const VAZIO: AppData = {
   clientes: [], ordens: [], agendamentos: [], tipos: [], produtos: [], vendas: [], proximoNumero: 1, proximaVenda: 1,
 };
 
+const LOJA_VAZIA: Partial<DadosLoja> = { slogan: '', endereco: '', telefone: '', email: '', instagram: '', documento: '' };
+
 const STATUS_FECHADOS: StatusOS[] = ['pronto', 'entregue', 'cancelado'];
 
 async function avisoDaOrdem(o: OrdemServico, nomeCliente: string, empresaId: string) {
@@ -106,7 +108,11 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   const [erroCarga, setErroCarga] = useState('');
   const [tiposDisponiveis, setTiposDisponiveis] = useState(false);
   const { user } = useAuth();
-  const { dono, ehAdmin, recarregarConta } = useConta();
+  const { dono, ehAdmin, empresas, recarregarConta } = useConta();
+  const empresasRef = useRef(empresas);
+  useEffect(() => {
+    empresasRef.current = empresas;
+  }, [empresas]);
   const chaveAvisos = `${CHAVE_AVISOS}/${dono}`;
   // gravações vão para a loja do usuário (para a equipe, a conta do dono)
   useEffect(() => definirDono(dono), [dono]);
@@ -138,14 +144,15 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       const m = nuvem.modelos.length ? nuvem.modelos : [modeloPadrao()];
       modelosRef.current = m;
       setModelos(m);
-      setLoja({ ...LOJA_PADRAO, ...(nuvem.loja ?? {}) });
+      // empresa sem dados cadastrados: não mostra o nome e os contatos de outra
+      setLoja({ ...LOJA_PADRAO, ...(nuvem.loja ?? (empresasRef.current.length ? { ...LOJA_VAZIA, nome: empresasRef.current.find((e) => e.id === dono)?.nome ?? '' } : {})) });
       setErroCarga('');
     } catch (e) {
       setErroCarga(mensagemErro(e));
     } finally {
       setCarregado(true);
     }
-  }, [chaveAvisos]);
+  }, [chaveAvisos, dono]);
 
   // Oferece enviar para a conta os dados que estavam salvos só neste aparelho (versão sem login)
   const oferecerDadosLocais = useCallback(async () => {

@@ -1,6 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
 import Constants from 'expo-constants';
-import { Image } from 'expo-image';
 import { type Href, router, usePathname } from 'expo-router';
 import { useEffect } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -8,6 +7,7 @@ import { useAuth } from '../lib/auth';
 import { useConta } from '../lib/conta';
 import { emHover, LARGURA_MENU } from '../lib/desktop';
 import { useDados } from '../lib/store';
+import { LogoEmpresa } from './LogoEmpresa';
 import { colors, radius } from '../theme';
 
 type IconName = keyof typeof Ionicons.glyphMap;
@@ -80,10 +80,10 @@ export function MenuLateral() {
   return (
     <View style={st.menu}>
       <View style={st.marca}>
-        <Image source={require('../../assets/logo.png')} style={st.logo} contentFit="cover" accessibilityLabel="Logo" />
+        <LogoEmpresa tamanho={44} />
         <View style={{ flex: 1 }}>
           <Text style={st.nome} numberOfLines={1}>{loja.nome || 'Assistência ML'}</Text>
-          <Text style={st.sub}>Drones & Video Games</Text>
+          {!!loja.slogan && <Text style={st.sub} numberOfLines={2}>{loja.slogan}</Text>}
         </View>
         {empresas.length > 1 && (
           <Pressable onPress={() => router.navigate('/trocar-empresa')} hitSlop={10} accessibilityRole="button" accessibilityLabel="Trocar de empresa">
@@ -164,7 +164,6 @@ function ItemMenu({ item, ativo }: { item: Item; ativo: boolean }) {
 const st = StyleSheet.create({
   menu: { width: LARGURA_MENU, backgroundColor: colors.bgAlt, borderRightWidth: 1, borderRightColor: colors.border, paddingTop: 18 },
   marca: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, marginBottom: 16 },
-  logo: { width: 44, height: 44, borderRadius: 10, borderWidth: 1, borderColor: colors.primary + '55' },
   nome: { color: colors.text, fontWeight: '800', fontSize: 15 },
   sub: { color: colors.textMuted, fontSize: 11 },
   rapidas: { flexDirection: 'row', gap: 8, paddingHorizontal: 12, marginBottom: 14 },

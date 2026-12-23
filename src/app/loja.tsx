@@ -37,7 +37,7 @@ export default function Loja() {
       <Stack.Screen options={{ title: 'Empresa e documentos' }} />
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
         <Text style={{ color: colors.textSec, lineHeight: 20 }}>
-          O nome e o logo da empresa aparecem em todos os documentos (orçamento, fichas de entrada, saída e envio, ordem de venda), no relatório de indicadores e nas etiquetas que não têm logo próprio.
+          O nome, o slogan e o logo aparecem no topo do menu e do painel para todos os usuários desta empresa. Também aparecem em todos os documentos (orçamento, fichas de entrada, saída e envio, ordem de venda), no relatório de indicadores e nas etiquetas que não têm logo próprio.
         </Text>
 
         <Titulo>Logo da empresa</Titulo>
@@ -76,7 +76,7 @@ export default function Loja() {
         <Titulo>Cabeçalho</Titulo>
         <Card>
           <Campo label="Nome da empresa" value={l.nome} onChangeText={(t) => set('nome', t)} />
-          <Campo label="Slogan" value={l.slogan} onChangeText={(t) => set('slogan', t)} />
+          <Campo label="Slogan ou ramo (aparece embaixo do nome)" placeholder="Ex.: Drones & Video Games" maxLength={60} value={l.slogan} onChangeText={(t) => set('slogan', t)} />
           <Campo label="Endereço" value={l.endereco} onChangeText={(t) => set('endereco', t)} />
           <Campo label="Telefone" value={l.telefone} onChangeText={(t) => set('telefone', t)} keyboardType="phone-pad" />
           <Campo label="E-mail" value={l.email} onChangeText={(t) => set('email', t)} autoCapitalize="none" keyboardType="email-address" />

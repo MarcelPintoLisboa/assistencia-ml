@@ -1,11 +1,11 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Image } from 'expo-image';
 import { ArteGamer } from '../../components/ArteGamer';
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GraficoEntradasSaidas, Ponto } from '../../components/GraficoEntradasSaidas';
+import { LogoEmpresa } from '../../components/LogoEmpresa';
 import { AgendamentoItem, estaAtrasada } from '../../components/Itens';
 import { Botao, Card, Chips, Titulo, Vazio } from '../../components/ui';
 import { DIAS_SEMANA, diasEntre, fmtMoeda, inicioDoDia, MESES, MESES_LONGOS, mesmoDia, STATUS, STATUS_ORDEM } from '../../lib/format';
@@ -112,10 +112,10 @@ export default function Painel() {
       <View style={[st.hero, { paddingTop: insets.top + 16 }, desktop && st.heroDesktop, deitado && { paddingBottom: 14 }]}>
         <ArteGamer />
         <View style={[st.heroTopo, deitado && { marginBottom: 10 }]}>
-          <Image source={require('../../../assets/logo.png')} style={st.logo} contentFit="cover" accessibilityLabel="Logo" />
+          <LogoEmpresa tamanho={44} />
           <View style={{ flex: 1 }}>
             <Text style={st.marca} numberOfLines={1}>{(loja.nome || 'Assistência ML').toUpperCase()}</Text>
-            <Text style={st.nicho}>DRONES & VIDEO GAMES</Text>
+            {!!loja.slogan && <Text style={st.nicho} numberOfLines={1}>{loja.slogan.toUpperCase()}</Text>}
           </View>
           {empresas.length > 1 && !desktop && (
             <Pressable onPress={() => router.push('/trocar-empresa')} hitSlop={6} style={st.btnContato} accessibilityRole="button" accessibilityLabel="Trocar de empresa">
@@ -273,7 +273,6 @@ const st = StyleSheet.create({
   heroDesktop: { paddingHorizontal: 28, paddingBottom: 28 },
   hero: { paddingHorizontal: 20, paddingBottom: 24, overflow: 'hidden' },
   heroTopo: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 28 },
-  logo: { width: 44, height: 44, borderRadius: 10, borderWidth: 1, borderColor: colors.primary + '55' },
   marca: { color: colors.text, fontWeight: '800', letterSpacing: 2, fontSize: 14 },
   nicho: { color: colors.primary, fontWeight: '700', letterSpacing: 1.5, fontSize: 10, marginTop: 1 },
   btnContato: {

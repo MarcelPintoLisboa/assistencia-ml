@@ -7,6 +7,7 @@ import * as Linking from 'expo-linking';
 import { Alert, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { celularFormatado, CONTATO, LINKS } from '../../lib/contato';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { LogoEmpresa } from '../../components/LogoEmpresa';
 import { OpcaoBiometria } from '../../components/OpcaoBiometria';
 import { Botao, Card, Titulo } from '../../components/ui';
 import { prepararNotificacoes } from '../../lib/notifications';
@@ -42,10 +43,10 @@ export default function Ajustes() {
       <View style={st.banner}>
         <ArteGamer />
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-          <Image source={require('../../../assets/logo.png')} style={st.bannerLogo} contentFit="cover" accessibilityLabel="Logo" />
+          <LogoEmpresa tamanho={64} raio={14} />
           <View style={{ flex: 1 }}>
             <Text style={st.bannerTitulo} numberOfLines={2}>{loja.nome || 'Assistência ML'}</Text>
-            <Text style={st.bannerSub}>Assistência técnica de drones e video games</Text>
+            {!!loja.slogan && <Text style={st.bannerSub} numberOfLines={2}>{loja.slogan}</Text>}
           </View>
         </View>
       </View>
@@ -99,7 +100,7 @@ export default function Ajustes() {
         <>
           <Titulo>Configurações (administrador)</Titulo>
           <Card style={{ paddingVertical: 4 }}>
-            <ItemMenu icon="storefront-outline" titulo="Minha empresa: nome e logo" desc="Vale para documentos, relatórios e etiquetas" onPress={() => router.push('/loja')} />
+            <ItemMenu icon="storefront-outline" titulo="Minha empresa: nome, slogan e logo" desc="Vale para o menu, documentos, relatórios e etiquetas" onPress={() => router.push('/loja')} />
             <ItemMenu
               icon="person-add-outline"
               titulo="Usuários"
@@ -226,7 +227,6 @@ function Num({ n, label }: { n: number; label: string }) {
 const st = StyleSheet.create({
   h1: { color: colors.text, fontSize: 26, fontWeight: '800', marginBottom: 12 },
   banner: { height: 170, borderRadius: radius.lg, overflow: 'hidden', justifyContent: 'flex-end', padding: 16, borderWidth: 1, borderColor: colors.primary + '55' },
-  bannerLogo: { width: 64, height: 64, borderRadius: 14, borderWidth: 1, borderColor: colors.primary + '55' },
   bannerTitulo: { color: colors.text, fontSize: 22, fontWeight: '800' },
   bannerSub: { color: colors.textSec, fontSize: 13 },
   nota: { color: colors.textMuted, fontSize: 12, marginTop: 8 },
