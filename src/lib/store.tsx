@@ -12,7 +12,8 @@ import { fmtHora, STATUS, TIPO_AG, uid } from './format';
 import { agendarAviso, cancelarAviso } from './notifications';
 import { LOJA_PADRAO } from './documentos';
 import { modeloPadrao } from './etiqueta';
-import type { Agendamento, AppData, Cliente, DadosLoja, ModeloEtiqueta, OrdemServico, Produto, StatusOS, Venda } from './types';
+import { acharTipo, nomeComparavel, ordenarTipos } from './tipos';
+import type { Agendamento, AppData, Cliente, DadosLoja, ModeloEtiqueta, OrdemServico, Produto, StatusOS, TipoProduto, Venda } from './types';
 
 // Os dados ficam na base de dados (Supabase), separados por usuário.
 // Estas chaves guardavam os dados só no aparelho (versão sem login): são oferecidos para envio à conta.
@@ -22,7 +23,7 @@ const CHAVE_LOJA = '@assistencia-ml/loja-v1';
 // Continuam no aparelho: os ids dos avisos agendados neste aparelho.
 const CHAVE_AVISOS = '@assistencia-ml/avisos-v1';
 const VAZIO: AppData = {
-  clientes: [], ordens: [], agendamentos: [], produtos: [], vendas: [], proximoNumero: 1, proximaVenda: 1,
+  clientes: [], ordens: [], agendamentos: [], tipos: [], produtos: [], vendas: [], proximoNumero: 1, proximaVenda: 1,
 };
 
 const STATUS_FECHADOS: StatusOS[] = ['pronto', 'entregue', 'cancelado'];
@@ -70,6 +71,12 @@ interface Ctx extends AppData {
   alternarAgendamento: (id: string) => Promise<void>;
   removerAgendamento: (id: string) => Promise<void>;
   cliente: (id: string | null | undefined) => Cliente | undefined;
+  // Tipos de produto
+  /** false = tabela de tipos ainda não criada na base (só os tipos padrão, sem cadastro) */
+  tiposDisponiveis: boolean;
+  tipo: (id: string | undefined) => TipoProduto;
+  salvarTipo: (t: Omit<TipoProduto, 'id'> & { id?: string }) => Promise<TipoProduto>;
+  removerTipo: (id: string) => Promise<void>;
   // Vendas / estoque
   salvarProduto: (p: Omit<Produto, 'id' | 'criadoEm'> & { id?: string }) => Promise<Produto>;
   removerProduto: (id: string) => Promise<void>;
@@ -96,6 +103,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   const modelosRef = useRef(modelos);
   const [loja, setLoja] = useState<DadosLoja>(LOJA_PADRAO);
   const [erroCarga, setErroCarga] = useState('');
+  const [tiposDisponiveis, setTiposDisponiveis] = useState(false);
   const { user } = useAuth();
   const { dono, ehAdmin } = useConta();
   // gravações vão para a loja do usuário (para a equipe, a conta do dono)
@@ -120,6 +128,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       d.agendamentos = d.agendamentos.map((a) => (avisos[a.id] ? { ...a, notificationId: avisos[a.id] } : a));
       ref.current = d;
       setDados(d);
+      setTiposDisponiveis(nuvem.tiposDisponiveis);
       const m = nuvem.modelos.length ? nuvem.modelos : [modeloPadrao()];
       modelosRef.current = m;
       setModelos(m);
@@ -332,6 +341,28 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     gravar((d) => ({ ...d, agendamentos: d.agendamentos.filter((x) => x.id !== id) }));
   };
 
+  const salvarTipo: Ctx['salvarTipo'] = async (t) => {
+    const nome = t.nome.trim();
+    if (!nome) throw new Error('Informe o nome do tipo.');
+    if (ref.current.tipos.some((x) => x.id !== t.id && nomeComparavel(x.nome) === nomeComparavel(nome))) {
+      throw new Error(`Já existe um tipo "${nome}".`);
+    }
+    const final: TipoProduto = { id: t.id ?? uid(), nome, icone: t.icone };
+    gravar((d) => ({ ...d, tipos: ordenarTipos([...d.tipos.filter((x) => x.id !== final.id), final]) }));
+    return final;
+  };
+
+  // Só exclui tipo sem uso: produtos (mesmo excluídos) e vendas antigas continuam apontando para ele
+  const removerTipo = async (id: string) => {
+    if (!ehAdmin) throw new Error('Somente o administrador pode excluir tipos.');
+    const { tipos, produtos, vendas } = ref.current;
+    if (produtos.some((p) => p.categoria === id) || vendas.some((v) => v.itens.some((i) => i.categoria === id))) {
+      throw new Error('Este tipo já foi usado em produtos ou vendas. Você pode mudar o nome dele.');
+    }
+    if (tipos.length <= 1) throw new Error('É preciso ter pelo menos um tipo cadastrado.');
+    gravar((d) => ({ ...d, tipos: d.tipos.filter((t) => t.id !== id) }));
+  };
+
   const salvarProduto: Ctx['salvarProduto'] = async (p) => {
     const existente = p.id ? ref.current.produtos.find((x) => x.id === p.id) : undefined;
     const final: Produto = existente
@@ -402,6 +433,10 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       alternarAgendamento,
       removerAgendamento,
       cliente: (id) => (id ? dados.clientes.find((c) => c.id === id) : undefined),
+      tiposDisponiveis,
+      tipo: (id) => acharTipo(dados.tipos, id),
+      salvarTipo,
+      removerTipo,
       salvarProduto,
       removerProduto,
       registrarVenda,
@@ -414,7 +449,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       ehAdmin,
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [dados, carregado, erroCarga, modelos, ehAdmin, loja],
+    [dados, carregado, erroCarga, tiposDisponiveis, modelos, ehAdmin, loja],
   );
 
   return <DataContext.Provider value={valor}>{children}</DataContext.Provider>;

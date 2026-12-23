@@ -4,9 +4,9 @@ import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Barra, GraficoBarras } from '../components/GraficoBarras';
 import { Card, Chips, Titulo } from '../components/ui';
-import { CATEGORIA, DIAS_SEMANA, fmtMoeda, inicioDoDia, MESES, MESES_LONGOS, PAGAMENTO } from '../lib/format';
+import { DIAS_SEMANA, fmtMoeda, inicioDoDia, MESES, MESES_LONGOS, PAGAMENTO } from '../lib/format';
 import { useDados } from '../lib/store';
-import type { CategoriaProduto, FormaPagamento } from '../lib/types';
+import type { FormaPagamento } from '../lib/types';
 import { colors, radius } from '../theme';
 
 type Periodo = 'hoje' | '7d' | 'mes' | '6m';
@@ -34,7 +34,7 @@ export default function Admin() {
 }
 
 function Indicadores() {
-  const { vendas, produtos: todos, ordens, loja } = useDados();
+  const { vendas, produtos: todos, tipo, ordens, loja } = useDados();
   const produtos = todos.filter((p) => !p.excluido);
   const [periodo, setPeriodo] = useState<Periodo>('mes');
 
@@ -52,7 +52,7 @@ function Indicadores() {
     const lucro = faturamento - custo;
     const unidades = ok.reduce((t, v) => t + v.itens.reduce((s, i) => s + i.qtd, 0), 0);
 
-    const porCat = new Map<CategoriaProduto, { valor: number; qtd: number }>();
+    const porCat = new Map<string, { valor: number; qtd: number }>();
     const porPg = new Map<FormaPagamento, number>();
     const porProd = new Map<string, { nome: string; qtd: number; valor: number }>();
     for (const v of ok) {
@@ -140,13 +140,13 @@ function Indicadores() {
         <GraficoBarras dados={dados.serie} formatar={fmtMoeda} />
       </Card>
 
-      <Titulo>Vendas por categoria</Titulo>
+      <Titulo>Vendas por tipo</Titulo>
       <Card>
         {dados.porCat.length === 0 && <Text style={{ color: colors.textSec }}>Sem vendas no período.</Text>}
         {dados.porCat.map(([cat, v]) => (
           <View key={cat} style={st.barraLinha}>
-            <Ionicons name={CATEGORIA[cat].icon} size={16} color={colors.primary} />
-            <Text style={st.barraRot}>{CATEGORIA[cat].label}</Text>
+            <Ionicons name={tipo(cat).icone} size={16} color={colors.primary} />
+            <Text style={st.barraRot}>{tipo(cat).nome}</Text>
             <View style={st.trilho}>
               <View style={[st.barra, { width: `${(v.valor / maxCat) * 100}%` }]} />
             </View>
@@ -155,7 +155,7 @@ function Indicadores() {
         ))}
         {dados.porCat.length > 0 && (
           <Text style={{ color: colors.textMuted, fontSize: 12, marginTop: 6 }}>
-            Drones: {Math.round(((dados.porCat.find(([c]) => c === 'drone')?.[1].valor ?? 0) / (dados.faturamento || 1)) * 100)}% · Video games:{' '}
+            {tipo('drone').nome}: {Math.round(((dados.porCat.find(([c]) => c === 'drone')?.[1].valor ?? 0) / (dados.faturamento || 1)) * 100)}% · {tipo('videogame').nome}:{' '}
             {Math.round(((dados.porCat.find(([c]) => c === 'videogame')?.[1].valor ?? 0) / (dados.faturamento || 1)) * 100)}% do faturamento
           </Text>
         )}

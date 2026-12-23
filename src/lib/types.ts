@@ -1,3 +1,5 @@
+import type { Ionicons } from '@expo/vector-icons';
+
 export type StatusOS =
   | 'recebido'
   | 'diagnostico'
@@ -107,12 +109,18 @@ export interface Agendamento {
 }
 
 
-export type CategoriaProduto = 'drone' | 'videogame' | 'controle' | 'jogo' | 'acessorio' | 'peca';
+/** Tipo de produto, cadastrado pela empresa (tabela assistencia_tipos) */
+export interface TipoProduto {
+  id: string;
+  nome: string;
+  icone: keyof typeof Ionicons.glyphMap;
+}
 
 export interface Produto {
   id: string;
   nome: string;
-  categoria: CategoriaProduto;
+  /** Id do TipoProduto (na tela é "Tipo"; o nome antigo ficou por causa da coluna no banco) */
+  categoria: string;
   marca: string;
   sku: string;
   custo: number;
@@ -189,7 +197,8 @@ export interface Empresa {
 export interface ItemVenda {
   produtoId: string;
   nome: string;
-  categoria: CategoriaProduto;
+  /** Id do TipoProduto */
+  categoria: string;
   qtd: number;
   precoUnit: number;
   custoUnit: number;
@@ -244,6 +253,7 @@ export interface AppData {
   clientes: Cliente[];
   ordens: OrdemServico[];
   agendamentos: Agendamento[];
+  tipos: TipoProduto[];
   produtos: Produto[];
   vendas: Venda[];
   proximoNumero: number;

@@ -3,7 +3,7 @@ import { router, Stack } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Botao, Busca, Campo, Card, Chips, Rotulo, s as ui, Titulo, toque } from '../../components/ui';
-import { CATEGORIA, fmtMoeda, PAGAMENTO, parseMoeda } from '../../lib/format';
+import { fmtMoeda, PAGAMENTO, parseMoeda } from '../../lib/format';
 import { useDesktop } from '../../lib/desktop';
 import { itensSemEstoque } from '../../lib/estoque';
 import { useDados } from '../../lib/store';
@@ -11,7 +11,7 @@ import type { FormaPagamento, ItemVenda } from '../../lib/types';
 import { colors, radius } from '../../theme';
 
 export default function NovaVenda() {
-  const { produtos, clientes, registrarVenda, salvarCliente } = useDados();
+  const { produtos, tipo, clientes, registrarVenda, salvarCliente } = useDados();
   const desktop = useDesktop();
   const [busca, setBusca] = useState('');
   const [itens, setItens] = useState<ItemVenda[]>([]);
@@ -103,7 +103,7 @@ export default function NovaVenda() {
             const noCarrinho = qtdNoCarrinho(p.id);
             return (
               <Pressable key={p.id} onPress={() => adicionar(p.id)} style={({ pressed }) => [st.prod, pressed && { opacity: 0.7 }, p.estoque <= 0 && { opacity: 0.45 }]}>
-                <Ionicons name={CATEGORIA[p.categoria].icon} size={20} color={colors.primary} />
+                <Ionicons name={tipo(p.categoria).icone} size={20} color={colors.primary} />
                 <View style={{ flex: 1 }}>
                   <Text style={{ color: colors.text, fontWeight: '600' }} numberOfLines={1}>
                     {p.nome}

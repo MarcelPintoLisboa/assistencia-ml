@@ -5,19 +5,19 @@ import { useMemo, useState } from 'react';
 import { FlatList, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Badge, Botao, Busca, CabecalhoTela, Chips, Vazio } from '../../components/ui';
-import { CATEGORIA, fmtMoeda } from '../../lib/format';
+import { fmtMoeda } from '../../lib/format';
 import { useDesktop, useGrade } from '../../lib/desktop';
 import { useDados } from '../../lib/store';
-import type { CategoriaProduto } from '../../lib/types';
 import { colors, radius } from '../../theme';
 
-type Filtro = 'todos' | 'baixo' | '3d' | CategoriaProduto;
+/** 'todos', 'baixo', '3d' ou o id de um tipo de produto */
+type Filtro = string;
 
 export default function Produtos() {
   const insets = useSafeAreaInsets();
   const g = useGrade();
   const desktop = useDesktop();
-  const { produtos: todos, ehAdmin } = useDados();
+  const { produtos: todos, tipos, tipo, ehAdmin } = useDados();
   // produtos excluídos (exclusão lógica) não aparecem
   const produtos = useMemo(() => todos.filter((p) => !p.excluido), [todos]);
   const baixos = produtos.filter((p) => p.ativo && p.estoque <= p.estoqueMinimo).length;
@@ -56,7 +56,7 @@ export default function Produtos() {
             { value: 'todos', label: 'Todos' },
             { value: 'baixo', label: 'Estoque baixo', color: colors.warning },
             { value: '3d', label: 'Produtos 3D', color: colors.neon },
-            ...(Object.keys(CATEGORIA) as CategoriaProduto[]).map((c) => ({ value: c as Filtro, label: CATEGORIA[c].label })),
+            ...tipos.map((t) => ({ value: t.id, label: t.nome })),
           ]}
           valor={filtro}
           onChange={setFiltro}
@@ -91,7 +91,7 @@ export default function Produtos() {
                 {p.foto ? (
                   <Image source={{ uri: p.foto }} style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: '#fff' }} contentFit="cover" />
                 ) : (
-                  <Ionicons name={CATEGORIA[p.categoria].icon} size={20} color={colors.primary} />
+                  <Ionicons name={tipo(p.categoria).icone} size={20} color={colors.primary} />
                 )}
               </View>
               <View style={{ flex: 1, gap: 3 }}>

@@ -4,7 +4,7 @@ import { forwardRef, type ComponentRef } from 'react';
 import { Image, StyleSheet, Text, View } from 'react-native';
 import { MODELOS_CONSOLE } from '../lib/fichas';
 import { linkWhatsapp } from '../lib/contato';
-import { CATEGORIA } from '../lib/format';
+import { useDados } from '../lib/store';
 import type { DadosLoja, Produto } from '../lib/types';
 import { colors } from '../theme';
 
@@ -33,6 +33,7 @@ export function marcaModelo(p: Produto) {
  * Não mostra preço, estoque nem custo. `u` = pixels por unidade da grade (largura real / 360).
  */
 export const StoryProduto = forwardRef<ComponentRef<typeof View>, { p: Produto; loja: DadosLoja; u: number }>(function StoryProduto({ p, loja, u }, ref) {
+  const { tipo } = useDados();
   const usado = p.usado;
   const cond = usado ? colors.seriesOut : colors.good;
   const sub = marcaModelo(p);
@@ -79,7 +80,7 @@ export const StoryProduto = forwardRef<ComponentRef<typeof View>, { p: Produto; 
           {p.foto ? (
             <Image source={{ uri: p.foto }} style={{ width: '100%', height: '100%' }} resizeMode="contain" />
           ) : (
-            <Ionicons name={CATEGORIA[p.categoria].icon} size={120 * u} color={colors.primaryDim} />
+            <Ionicons name={tipo(p.categoria).icone} size={120 * u} color={colors.primaryDim} />
           )}
           <View style={{ position: 'absolute', top: 12 * u, left: 12 * u, backgroundColor: cond, borderRadius: 99, paddingHorizontal: 14 * u, paddingVertical: 6 * u }}>
             <Text style={{ color: '#fff', fontWeight: '900', fontSize: 14 * u, letterSpacing: 1 * u }}>{usado ? 'USADO' : 'NOVO'}</Text>

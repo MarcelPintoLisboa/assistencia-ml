@@ -4,22 +4,22 @@ import { useState } from 'react';
 import { Alert, KeyboardAvoidingView, Platform, ScrollView, Switch, Text, View } from 'react-native';
 import { FichaEntradaForm, limparFicha } from '../../components/FichaEntradaForm';
 import { Botao, Campo, Card, Chips, Rotulo } from '../../components/ui';
-import { CATEGORIA, fmtMoeda, parseMoeda } from '../../lib/format';
+import { fmtMoeda, parseMoeda } from '../../lib/format';
 import { numeroWhatsapp } from '../../lib/contato';
 import { escolherImagem } from '../../lib/imagens';
 import { useDados } from '../../lib/store';
-import type { CategoriaProduto, FichaEntrada } from '../../lib/types';
+import type { FichaEntrada } from '../../lib/types';
 import { colors } from '../../theme';
 
 const valorTxt = (n: number | undefined) => (n ? fmtMoeda(n).replace('R$ ', '') : '');
 
 export default function EditarProduto() {
   const { id } = useLocalSearchParams<{ id?: string }>();
-  const { produtos, salvarProduto, removerProduto, ehAdmin, loja } = useDados();
+  const { produtos, tipos, salvarProduto, removerProduto, ehAdmin, loja } = useDados();
   const p = id ? produtos.find((x) => x.id === id) : undefined;
 
   const [nome, setNome] = useState(p?.nome ?? '');
-  const [categoria, setCategoria] = useState<CategoriaProduto>(p?.categoria ?? 'drone');
+  const [categoria, setCategoria] = useState(p?.categoria ?? (tipos.find((t) => t.id === 'drone') ?? tipos[0])?.id ?? '');
   const [marca, setMarca] = useState(p?.marca ?? '');
   const [sku, setSku] = useState(p?.sku ?? '');
   const [custo, setCusto] = useState(valorTxt(p?.custo));
@@ -145,9 +145,14 @@ export default function EditarProduto() {
           ) : (
             <Botao label="Adicionar foto" variante="secundario" icon="camera-outline" onPress={pegarFoto} style={{ marginBottom: 14 }} />
           )}
-          <Rotulo>Categoria</Rotulo>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+            <Rotulo>Tipo</Rotulo>
+            <Text onPress={() => router.push('/produtos/tipos')} accessibilityRole="link" style={{ color: colors.primary, fontSize: 13, fontWeight: '600' }}>
+              + Cadastrar tipo
+            </Text>
+          </View>
           <Chips
-            opcoes={(Object.keys(CATEGORIA) as CategoriaProduto[]).map((c) => ({ value: c, label: CATEGORIA[c].label }))}
+            opcoes={tipos.map((t) => ({ value: t.id, label: t.nome }))}
             valor={categoria}
             onChange={setCategoria}
           />

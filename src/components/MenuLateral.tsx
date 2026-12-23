@@ -37,6 +37,7 @@ export function MenuLateral() {
     { rotulo: 'Ordens de serviço', icone: 'construct-outline', href: '/ordens', ativoEm: ['/ordens', '/ordem'], badge: prontas },
     { rotulo: 'Vendas', icone: 'cart-outline', href: '/vendas', ativoEm: ['/vendas', '/venda'] },
     { rotulo: 'Produtos', icone: 'cube-outline', href: '/produtos', ativoEm: ['/produtos'] },
+    { rotulo: 'Tipos de produto', icone: 'albums-outline', href: '/produtos/tipos', ativoEm: ['/produtos/tipos'] },
     { rotulo: 'Indicadores de produtos', icone: 'bar-chart-outline', href: '/produtos/indicadores', ativoEm: ['/produtos/indicadores'] },
     { rotulo: 'Agenda', icone: 'calendar-outline', href: '/agenda', ativoEm: ['/agenda', '/agendamento'], badge: agendaHoje },
     { rotulo: 'Clientes', icone: 'people-outline', href: '/clientes', ativoEm: ['/clientes', '/cliente'] },

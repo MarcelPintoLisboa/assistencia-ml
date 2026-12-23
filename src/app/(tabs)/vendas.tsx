@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Badge, Botao, Busca, CabecalhoTela, Vazio } from '../../components/ui';
-import { CATEGORIA, fmtDataHora, fmtMoeda, mesmoDia, PAGAMENTO } from '../../lib/format';
+import { fmtDataHora, fmtMoeda, mesmoDia, PAGAMENTO } from '../../lib/format';
 import { useDesktop, useGrade } from '../../lib/desktop';
 import { useDados } from '../../lib/store';
 import { colors, radius } from '../../theme';
@@ -13,7 +13,7 @@ export default function Vendas() {
   const insets = useSafeAreaInsets();
   const g = useGrade();
   const desktop = useDesktop();
-  const { vendas, cliente, ehAdmin } = useDados();
+  const { vendas, cliente, tipo, ehAdmin } = useDados();
   const [busca, setBusca] = useState('');
 
   const lista = useMemo(() => {
@@ -49,7 +49,7 @@ export default function Vendas() {
         keyExtractor={(v) => v.id}
         contentContainerStyle={[{ paddingTop: 16, paddingBottom: 100 }, g.conteudo]}
         renderItem={({ item: v }) => {
-          const cat = CATEGORIA[v.itens[0]?.categoria ?? 'acessorio'];
+          const cat = tipo(v.itens[0]?.categoria ?? 'acessorio');
           return (
             <View style={g.celula}>
             <Pressable
@@ -57,7 +57,7 @@ export default function Vendas() {
               style={({ pressed }) => [st.item, pressed && { opacity: 0.75 }, v.status === 'cancelada' && { opacity: 0.5 }]}
             >
               <View style={st.icone}>
-                <Ionicons name={cat.icon} size={20} color={colors.primary} />
+                <Ionicons name={cat.icone} size={20} color={colors.primary} />
               </View>
               <View style={{ flex: 1, gap: 2 }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>

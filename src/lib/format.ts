@@ -120,15 +120,6 @@ export const defeitosSugeridos = (tipo: string) =>
        'Não carrega', 'Ventoinha barulhenta', 'Erro de sistema', 'HD / SSD com falha', 'Sem som',
        'Wi-Fi / Bluetooth falhando', 'Carcaça danificada', 'Luz azul / tela preta'];
 
-export const CATEGORIA: Record<import('./types').CategoriaProduto, { label: string; icon: IconName }> = {
-  drone: { label: 'Drones', icon: 'airplane-outline' },
-  videogame: { label: 'Video games', icon: 'game-controller-outline' },
-  controle: { label: 'Controles', icon: 'radio-outline' },
-  jogo: { label: 'Jogos', icon: 'disc-outline' },
-  acessorio: { label: 'Acessórios', icon: 'headset-outline' },
-  peca: { label: 'Peças', icon: 'hardware-chip-outline' },
-};
-
 export const PAGAMENTO: Record<import('./types').FormaPagamento, string> = {
   pix: 'Pix',
   dinheiro: 'Dinheiro',

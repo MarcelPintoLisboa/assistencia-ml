@@ -4,9 +4,9 @@ import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Card, Chips, ChipsMulti, Rotulo, s as ui, Titulo } from '../../components/ui';
 import { useDesktop } from '../../lib/desktop';
-import { CATEGORIA, fmtMoeda, inicioDoDia } from '../../lib/format';
+import { fmtMoeda, inicioDoDia } from '../../lib/format';
 import { useDados } from '../../lib/store';
-import type { CategoriaProduto, FichaEntrada, Produto } from '../../lib/types';
+import type { FichaEntrada, Produto } from '../../lib/types';
 import { colors, radius } from '../../theme';
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
@@ -29,7 +29,7 @@ const PERIODOS: { value: Periodo; label: string }[] = [
 
 const FILTROS_INICIAIS = {
   busca: '',
-  cats: [] as CategoriaProduto[],
+  cats: [] as string[],
   condicao: 'todas' as Condicao,
   situacao: 'todos' as Situacao,
   estoque: 'todos' as FaixaEstoque,
@@ -53,7 +53,7 @@ const pct = (v: number, t: number) => (t > 0 ? Math.round((v / t) * 100) : 0);
 
 /** Indicadores de produtos com filtros pelos campos do cadastro. Custo e lucro só para administradores. */
 export default function IndicadoresProdutos() {
-  const { produtos: todos, vendas, ehAdmin } = useDados();
+  const { produtos: todos, tipos, tipo, vendas, ehAdmin } = useDados();
   const desktop = useDesktop();
   const produtos = useMemo(() => todos.filter((p) => !p.excluido), [todos]);
   const [f, setF] = useState(FILTROS_INICIAIS);
@@ -122,13 +122,12 @@ export default function IndicadoresProdutos() {
     const top = [...vendidos.entries()].sort((a, b) => b[1].qtd - a[1].qtd).slice(0, 5);
     const parados = lista.filter((p) => p.estoque > 0 && !vendidos.has(p.id));
 
-    // distribuição por categoria e marca (valor em estoque a preço de venda)
-    const porCat = (Object.keys(CATEGORIA) as CategoriaProduto[])
+    // distribuição por tipo e marca (valor em estoque a preço de venda)
+    const porCat = [...new Set(lista.map((p) => p.categoria))]
       .map((c) => {
         const ps = lista.filter((p) => p.categoria === c);
-        return { label: CATEGORIA[c].label, n: ps.length, valor: ps.reduce((t, p) => t + un(p) * p.preco, 0) };
+        return { id: c, label: tipo(c).nome, n: ps.length, valor: ps.reduce((t, p) => t + un(p) * p.preco, 0) };
       })
-      .filter((x) => x.n > 0)
       .sort((a, b) => b.valor - a.valor);
     const mapaMarca = new Map<string, { n: number; valor: number }>();
     for (const p of lista) {
@@ -151,7 +150,7 @@ export default function IndicadoresProdutos() {
       sem: lista.filter((p) => p.estoque <= 0).length,
       baixos: lista.filter(baixo).length,
     };
-  }, [produtos, vendas, f, periodo]);
+  }, [produtos, tipo, vendas, f, periodo]);
 
   const editar = (id: string) => router.push({ pathname: '/produtos/editar', params: { id } });
 
@@ -182,9 +181,9 @@ export default function IndicadoresProdutos() {
               placeholderTextColor={colors.textMuted}
               style={[ui.input, { marginBottom: 12 }]}
             />
-            <Rotulo>Categoria</Rotulo>
+            <Rotulo>Tipo</Rotulo>
             <ChipsMulti
-              opcoes={(Object.keys(CATEGORIA) as CategoriaProduto[]).map((c) => ({ value: c, label: CATEGORIA[c].label }))}
+              opcoes={tipos.map((t) => ({ value: t.id, label: t.nome }))}
               valores={f.cats}
               onChange={(v) => set('cats', v)}
             />
@@ -280,7 +279,7 @@ export default function IndicadoresProdutos() {
 
       {r.porCat.length > 0 && (
         <>
-          <Titulo>Valor em estoque por categoria</Titulo>
+          <Titulo>Valor em estoque por tipo</Titulo>
           <Card>
             <BarrasH dados={r.porCat.map((c) => ({ label: c.label, valor: c.valor, extra: `${c.n} prod.` }))} />
           </Card>

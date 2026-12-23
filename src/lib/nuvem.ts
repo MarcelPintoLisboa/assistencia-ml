@@ -4,7 +4,8 @@
 //  - a carga inicial de tudo do usuário logado;
 //  - o envio só do que mudou (comparando o estado antes e depois de cada alteração).
 import { supabase } from './supabase';
-import type { Agendamento, AppData, Cliente, DadosLoja, ModeloEtiqueta, OrdemServico, Produto, Venda } from './types';
+import { ordenarTipos, TIPOS_PADRAO } from './tipos';
+import type { Agendamento, AppData, Cliente, DadosLoja, ModeloEtiqueta, OrdemServico, Produto, TipoProduto, Venda } from './types';
 
 type Linha = Record<string, unknown>;
 
@@ -63,6 +64,9 @@ const agendamentoApp = (r: Linha): Agendamento => ({
   notas: r.notas as string, concluido: r.concluido as boolean,
 });
 
+const tipoDb = (t: TipoProduto): Linha => ({ id: t.id, nome: t.nome, icone: t.icone });
+const tipoApp = (r: Linha): TipoProduto => ({ id: r.id as string, nome: r.nome as string, icone: r.icone as TipoProduto['icone'] });
+
 const produtoDb = (p: Produto): Linha => ({
   id: p.id, nome: p.nome, categoria: p.categoria, marca: p.marca ?? '', sku: p.sku ?? '', custo: num(p.custo),
   preco: num(p.preco), estoque: Math.round(num(p.estoque)), estoque_minimo: Math.max(0, Math.round(num(p.estoqueMinimo))),
@@ -77,7 +81,7 @@ const produtoDb = (p: Produto): Linha => ({
   ...(p.produto3d !== undefined ? { produto_3d: !!p.produto3d } : {}),
 });
 const produtoApp = (r: Linha): Produto => ({
-  id: r.id as string, nome: r.nome as string, categoria: r.categoria as Produto['categoria'], marca: r.marca as string,
+  id: r.id as string, nome: r.nome as string, categoria: r.categoria as string, marca: r.marca as string,
   sku: r.sku as string, custo: num(r.custo), preco: num(r.preco), estoque: r.estoque as number,
   estoqueMinimo: r.estoque_minimo as number, usado: r.usado as boolean, ativo: r.ativo as boolean, criadoEm: r.criado_em as string,
   excluido: r.excluido === undefined ? undefined : !!r.excluido, excluidoEm: (r.excluido_em as string) ?? null,
@@ -126,11 +130,12 @@ const lojaApp = (r: Linha): Partial<DadosLoja> => ({
 });
 
 // Coleções do AppData e suas tabelas, na ordem certa para inserir (clientes antes das ordens etc.)
-type Colecao = 'clientes' | 'ordens' | 'agendamentos' | 'produtos' | 'vendas';
+type Colecao = 'clientes' | 'ordens' | 'agendamentos' | 'tipos' | 'produtos' | 'vendas';
 const TABELAS: { chave: Colecao; tabela: string; paraDb: (x: never) => Linha; paraApp: (r: Linha) => unknown }[] = [
   { chave: 'clientes', tabela: 'assistencia_clientes', paraDb: clienteDb as (x: never) => Linha, paraApp: clienteApp },
   { chave: 'ordens', tabela: 'assistencia_ordens', paraDb: ordemDb as (x: never) => Linha, paraApp: ordemApp },
   { chave: 'agendamentos', tabela: 'assistencia_agendamentos', paraDb: agendamentoDb as (x: never) => Linha, paraApp: agendamentoApp },
+  { chave: 'tipos', tabela: 'assistencia_tipos', paraDb: tipoDb as (x: never) => Linha, paraApp: tipoApp },
   { chave: 'produtos', tabela: 'assistencia_produtos', paraDb: produtoDb as (x: never) => Linha, paraApp: produtoApp },
   { chave: 'vendas', tabela: 'assistencia_vendas', paraDb: vendaDb as (x: never) => Linha, paraApp: vendaApp },
 ];
@@ -184,11 +189,31 @@ async function apagar(tabela: string, ids: string[]) {
 }
 
 // ---------- carga inicial ----------
-export async function carregarDaNuvem(): Promise<{ dados: AppData; modelos: ModeloEtiqueta[]; loja: Partial<DadosLoja> | null }> {
-  const [clientes, ordens, agendamentos, produtos, vendas, modelos, loja] = await Promise.all([
+// Tipos de produto da empresa. Na primeira vez (tabela vazia) cadastra os tipos padrão.
+// disponivel = false: não dá para cadastrar (script 20261223_tipos_de_produto.sql não rodado); valem os padrão.
+async function carregarTipos(): Promise<{ tipos: TipoProduto[]; disponivel: boolean }> {
+  let linhas: Linha[];
+  try {
+    linhas = await lerTabela('assistencia_tipos', 'nome', true);
+  } catch (e) {
+    // PGRST205 / 42P01 = tabela não existe
+    if (!['PGRST205', '42P01'].includes((e as { code?: string }).code ?? '')) throw e;
+    console.warn('[nuvem] sem a tabela assistencia_tipos — rode supabase/migrations/20261223_tipos_de_produto.sql');
+    return { tipos: TIPOS_PADRAO, disponivel: false };
+  }
+  if (linhas.length) return { tipos: linhas.map(tipoApp), disponivel: true };
+  await enviar('assistencia_tipos', TIPOS_PADRAO.map(tipoDb));
+  return { tipos: TIPOS_PADRAO, disponivel: true };
+}
+
+export async function carregarDaNuvem(): Promise<{
+  dados: AppData; tiposDisponiveis: boolean; modelos: ModeloEtiqueta[]; loja: Partial<DadosLoja> | null;
+}> {
+  const [clientes, ordens, agendamentos, tipos, produtos, vendas, modelos, loja] = await Promise.all([
     lerTabela('assistencia_clientes', 'criado_em'),
     lerTabela('assistencia_ordens', 'numero'),
     lerTabela('assistencia_agendamentos', 'data', true),
+    carregarTipos(),
     lerTabela('assistencia_produtos', 'criado_em'),
     lerTabela('assistencia_vendas', 'numero'),
     lerTabela('assistencia_etiquetas', 'criado_em', true),
@@ -202,11 +227,13 @@ export async function carregarDaNuvem(): Promise<{ dados: AppData; modelos: Mode
       clientes: clientes.map(clienteApp),
       ordens: os,
       agendamentos: agendamentos.map(agendamentoApp),
+      tipos: ordenarTipos(tipos.tipos),
       produtos: produtos.map(produtoApp),
       vendas: vs,
       proximoNumero: Math.max(0, ...os.map((o) => o.numero || 0)) + 1,
       proximaVenda: Math.max(0, ...vs.map((v) => v.numero || 0)) + 1,
     },
+    tiposDisponiveis: tipos.disponivel,
     modelos: modelos.map(modeloApp),
     loja: loja.data ? lojaApp(loja.data as Linha) : null,
   };
