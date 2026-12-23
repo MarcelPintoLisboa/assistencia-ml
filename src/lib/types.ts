@@ -186,7 +186,14 @@ export interface Membro {
   criadoEm: string;
 }
 
-/** Empresa cadastrada pelo administrador geral (identificada pela conta do dono) */
+/** Empresa que a pessoa logada pode abrir, e se é administradora dela */
+export interface EmpresaDaConta {
+  id: string;
+  nome: string;
+  admin: boolean;
+}
+
+/** Empresa administrada (id = owner_id dos dados). donoEmail: dono ou primeiro administrador. */
 export interface Empresa {
   id: string;
   nome: string;

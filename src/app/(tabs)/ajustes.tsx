@@ -33,7 +33,7 @@ export default function Ajustes() {
   const m = desktop ? 28 : 16;
   const { clientes, tipos, ordens, agendamentos, loja, ehAdmin } = useDados();
   const { user, sair } = useAuth();
-  const { equipeDisponivel, ehAdminGeral, empresa } = useConta();
+  const { equipeDisponivel, ehAdminGeral, empresa, empresas } = useConta();
 
   return (
     <ScrollView contentContainerStyle={{ paddingTop: desktop ? 24 : insets.top + 12, paddingHorizontal: m, paddingBottom: 40, ...(desktop && { maxWidth: 900 }) }}>
@@ -49,6 +49,17 @@ export default function Ajustes() {
           </View>
         </View>
       </View>
+
+      {empresas.length > 1 && (
+        <Card style={{ paddingVertical: 4, marginTop: 12 }}>
+          <ItemMenu
+            icon="swap-horizontal"
+            titulo="Trocar de empresa"
+            desc={`Aberta: ${loja.nome || empresa} · ${empresas.length} empresas`}
+            onPress={() => router.push('/trocar-empresa')}
+          />
+        </Card>
+      )}
 
       <Titulo>Contatos</Titulo>
       <Card style={{ paddingVertical: 4 }}>
@@ -88,7 +99,7 @@ export default function Ajustes() {
         <>
           <Titulo>Configurações (administrador)</Titulo>
           <Card style={{ paddingVertical: 4 }}>
-            <ItemMenu icon="business-outline" titulo="Empresa: nome e logo" desc="Vale para documentos, relatórios e etiquetas" onPress={() => router.push('/loja')} />
+            <ItemMenu icon="storefront-outline" titulo="Minha empresa: nome e logo" desc="Vale para documentos, relatórios e etiquetas" onPress={() => router.push('/loja')} />
             <ItemMenu
               icon="person-add-outline"
               titulo="Usuários da empresa"
@@ -96,10 +107,19 @@ export default function Ajustes() {
               onPress={() => router.push('/usuarios')}
               borda
             />
+            {ehAdminGeral && (
+              <ItemMenu
+                icon="business-outline"
+                titulo="Empresas"
+                desc="Criar, editar e excluir empresas"
+                onPress={() => router.push('/empresas')}
+                borda
+              />
+            )}
             <ItemMenu
-              icon="business"
+              icon="key-outline"
               titulo="Empresas e acessos"
-              desc="Criar nova empresa e liberar acessos"
+              desc="Liberar o acesso das pessoas em cada empresa"
               onPress={() => router.push('/acessos')}
               borda
             />
@@ -213,7 +233,7 @@ function Num({ n, label }: { n: number; label: string }) {
 const st = StyleSheet.create({
   h1: { color: colors.text, fontSize: 26, fontWeight: '800', marginBottom: 12 },
   banner: { height: 170, borderRadius: radius.lg, overflow: 'hidden', justifyContent: 'flex-end', padding: 16, borderWidth: 1, borderColor: colors.primary + '55' },
-  bannerLogo: { width: 64, height: 64, borderRadius: 32, borderWidth: 2, borderColor: colors.neon },
+  bannerLogo: { width: 64, height: 64, borderRadius: 14, borderWidth: 1, borderColor: colors.primary + '55' },
   bannerTitulo: { color: colors.text, fontSize: 22, fontWeight: '800' },
   bannerSub: { color: colors.textSec, fontSize: 13 },
   nota: { color: colors.textMuted, fontSize: 12, marginTop: 8 },

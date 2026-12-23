@@ -6,28 +6,31 @@
 2. Cole todo o arquivo `supabase/migrations/20261124_equipe_e_permissoes.sql` e clique em **Run**.
 3. A consulta final do script lista os usuários com a empresa (`owner_id`), o campo `admin` e `trocar_senha`. A tabela também aparece em **Table Editor → assistencia_usuarios**.
 
-Depois rode também `supabase/migrations/20261224_admins_criam_empresas.sql`, que permite a todos os administradores criar empresas.
+Depois rode também `supabase/migrations/20261225_empresas_e_acessos.sql`, que cria o cadastro de empresas e permite que uma pessoa tenha acesso a várias (já inclui o que havia no 20261224). Na primeira execução ele também leva todos os produtos já cadastrados para a FLYGAMES; a origem de cada um fica em `assistencia_produtos_movidos`.
 
-O script pode ser rodado de novo sem problema (se rodar o primeiro de novo, rode o segundo em seguida). Quem já usava o app e tinha dados vira automaticamente dono e administrador da própria empresa.
+Depois do 20261225, **não rode de novo** o 20261124 nem o 20261224: eles trazem as regras antigas. Quem já usava o app e tinha dados vira automaticamente dono e administrador da própria empresa.
 
 Antes de rodar o script, o app continua funcionando como antes (cada conta com os próprios dados), mas as telas de acesso mostram um aviso pedindo o script.
 
 ## Como o acesso funciona
 
 - **Não existe mais "Criar conta" no app.** O login tem só e-mail e senha.
-- O **administrador geral** (mapl11@hotmail.com) libera os acessos em **Menu → Empresas e acessos**. Para criar uma empresa, toque em **Nova empresa**; para colocar alguém numa empresa existente, em **Liberar acesso em uma empresa**. Ele informa:
-  - a empresa: uma existente ou **+ Nova empresa** (nesse caso a pessoa vira dona e administradora dela);
+- O **administrador geral** (mapl11@hotmail.com) entra em todas as empresas e é o único que cria, edita e exclui empresas, em **Menu → Empresas**.
+- Depois libere os acessos em **Menu → Empresas e acessos → Cadastrar usuário e liberar acesso**. Informe:
   - nome, e-mail e uma **senha provisória** (o app sugere uma, que pode ser trocada);
-  - a permissão: **Usuário** ou **Administrador**.
+  - em quais empresas a pessoa entra e a permissão em cada uma: **Usuário** ou **Administrador**.
 - No primeiro acesso, a pessoa entra com a senha provisória e o app **obriga a criar uma senha própria** antes de continuar. Depois ela pode trocar a senha em **Menu → Conta → Trocar senha**.
-- O **administrador de uma empresa** vai em **Menu → Usuários da empresa** e adiciona ou remove usuários **somente da empresa dele**. Em **Menu → Empresas e acessos** ele também cria empresas novas e vê a lista das que criou, sem acesso aos dados nem aos usuários delas. Ele também pode tornar alguém administrador e desativar ou reativar acessos.
-- O administrador geral abre qualquer empresa em **Empresas e acessos** e pode gerar uma **nova senha provisória** para quem esqueceu a senha.
+- O **administrador de uma empresa** faz tudo o que o administrador geral faz, mas só nas empresas em que é administrador: cadastra usuários, muda permissões, desativa acessos e gera nova senha provisória. Exceções: criar e excluir empresas, e gerar senha para quem também usa outra empresa ou outro app da ML Softwares (a senha é a mesma em todos).
+- **Trocar de empresa**: quem tem acesso a mais de uma vê o botão ⇄ no Painel, no Menu e no menu lateral. Clientes, ordens, agenda, tipos, produtos, vendas, etiquetas e documentos são sempre só da empresa aberta. A escolha vale para aquele aparelho.
+- **Excluir uma empresa** remove o acesso dos usuários e tira a empresa das listas, mas os dados continuam no banco (`assistencia_cad_empresas.excluida_em`). Ninguém exclui a empresa que está usando nem a do administrador geral.
 - Quem entra com um e-mail sem acesso liberado vê a tela "Sem acesso liberado".
 - Se o e-mail já tinha login em outro app da ML Softwares, o acesso é liberado e a pessoa entra com a senha que já usa.
 
 A conta de login é criada direto pela base de dados, já confirmada, então não chega e-mail de confirmação. Como o app não usa mais o cadastro público, você pode desligar **Authentication → Sign In / Providers → Allow new users to sign up** no Supabase, se nenhum outro app da ML Softwares depender dele.
 
 ## Tabela assistencia_usuarios
+
+Uma linha por pessoa **e** empresa.
 
 | Coluna | O que é |
 |---|---|
@@ -36,8 +39,8 @@ A conta de login é criada direto pela base de dados, já confirmada, então nã
 | `admin` | `true` = administrador da empresa, `false` = usuário |
 | `ativo` | `false` = acesso desativado |
 | `trocar_senha` | `true` = ainda usa a senha provisória |
-| `owner_id` | empresa (conta do dono) |
-| `user_id` | conta de login da pessoa (igual a `owner_id` para o dono) |
+| `owner_id` | empresa (`assistencia_cad_empresas.id`) |
+| `user_id` | conta de login da pessoa (igual a `owner_id` para o dono, nas empresas antigas) |
 
 O dono da empresa e o administrador geral não podem ser rebaixados nem removidos.
 
@@ -51,11 +54,10 @@ O dono da empresa e o administrador geral não podem ser rebaixados nem removido
 | Indicadores, custo e margem | ✔ | ✔ | — |
 | Empresa (nome e logo), modelos de etiqueta | ✔ | ✔ | — |
 | Adicionar e remover usuários da própria empresa | ✔ | ✔ | — |
-| Criar empresas | ✔ | ✔ | — |
-| Ver todas as empresas e liberar acesso em qualquer uma | ✔ | — | — |
-| Gerar nova senha provisória | ✔ | — | — |
+| Entrar em todas as empresas, criar e excluir empresas | ✔ | — | — |
+| Gerar nova senha provisória | ✔ | ✔ (quem só usa as empresas dele) | — |
 
-No banco, o cadastro de acessos só acontece pela função `assistencia_criar_usuario`, que confere essas regras. O admin de uma empresa não consegue ver nem alterar usuários de outra empresa. As demais permissões da tabela acima são aplicadas pelo app.
+No banco, os acessos só mudam pela função `assistencia_definir_acessos`, que confere essas regras. O app envia a empresa aberta no cabeçalho `x-empresa` e a função `assistencia_dono` confere se a pessoa tem acesso a ela; sem acesso, o banco não devolve nem grava nada. As demais permissões da tabela acima são aplicadas pelo app.
 
 ## Exclusão lógica de produtos
 

@@ -3,6 +3,7 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useR
 import { Alert } from 'react-native';
 import { useAuth } from './auth';
 import { useConta } from './conta';
+import { acompanhar } from './empresaAtiva';
 import { itensSemEstoque } from './estoque';
 import {
   carregarDaNuvem, definirDono, enviarDiferencas, enviarTudo, removerModeloDaNuvem, salvarLojaNaNuvem, salvarModeloNaNuvem,
@@ -15,12 +16,12 @@ import { modeloPadrao } from './etiqueta';
 import { acharTipo, nomeComparavel, ordenarTipos } from './tipos';
 import type { Agendamento, AppData, Cliente, DadosLoja, ModeloEtiqueta, OrdemServico, Produto, StatusOS, TipoProduto, Venda } from './types';
 
-// Os dados ficam na base de dados (Supabase), separados por usuário.
+// Os dados ficam na base de dados (Supabase), separados por empresa. O DataProvider é recriado a cada troca de empresa.
 // Estas chaves guardavam os dados só no aparelho (versão sem login): são oferecidos para envio à conta.
 const CHAVE = '@assistencia-ml/dados-v1';
 const CHAVE_MODELOS = '@assistencia-ml/etiquetas-v1';
 const CHAVE_LOJA = '@assistencia-ml/loja-v1';
-// Continuam no aparelho: os ids dos avisos agendados neste aparelho.
+// Continuam no aparelho: os ids dos avisos agendados neste aparelho (uma lista por empresa).
 const CHAVE_AVISOS = '@assistencia-ml/avisos-v1';
 const VAZIO: AppData = {
   clientes: [], ordens: [], agendamentos: [], tipos: [], produtos: [], vendas: [], proximoNumero: 1, proximaVenda: 1,
@@ -28,7 +29,7 @@ const VAZIO: AppData = {
 
 const STATUS_FECHADOS: StatusOS[] = ['pronto', 'entregue', 'cancelado'];
 
-async function avisoDaOrdem(o: OrdemServico, nomeCliente: string) {
+async function avisoDaOrdem(o: OrdemServico, nomeCliente: string, empresaId: string) {
   await cancelarAviso(o.notificationId);
   if (!o.previsaoEntrega || STATUS_FECHADOS.includes(o.status)) return null;
   const prev = new Date(o.previsaoEntrega);
@@ -38,11 +39,11 @@ async function avisoDaOrdem(o: OrdemServico, nomeCliente: string) {
     `OS #${o.numero} vence hoje`,
     `${o.tipoEquipamento} ${o.marca} ${o.modelo} de ${nomeCliente} — previsão às ${fmtHora(o.previsaoEntrega)}.`,
     quando,
-    { ordemId: o.id },
+    { ordemId: o.id, empresaId },
   );
 }
 
-async function avisoDoAgendamento(a: Agendamento) {
+async function avisoDoAgendamento(a: Agendamento, empresaId: string) {
   await cancelarAviso(a.notificationId);
   if (a.concluido) return null;
   const quando = new Date(new Date(a.data).getTime() - a.lembreteMin * 60000);
@@ -50,7 +51,7 @@ async function avisoDoAgendamento(a: Agendamento) {
     `${TIPO_AG[a.tipo].label}: ${a.titulo}`,
     `Agendado para ${fmtHora(a.data)}.${a.notas ? ' ' + a.notas : ''}`,
     quando,
-    { agendamentoId: a.id },
+    { agendamentoId: a.id, empresaId },
   );
 }
 
@@ -105,7 +106,8 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   const [erroCarga, setErroCarga] = useState('');
   const [tiposDisponiveis, setTiposDisponiveis] = useState(false);
   const { user } = useAuth();
-  const { dono, ehAdmin } = useConta();
+  const { dono, ehAdmin, recarregarConta } = useConta();
+  const chaveAvisos = `${CHAVE_AVISOS}/${dono}`;
   // gravações vão para a loja do usuário (para a equipe, a conta do dono)
   useEffect(() => definirDono(dono), [dono]);
   // fila: as gravações na base acontecem uma de cada vez, na ordem em que foram feitas
@@ -116,12 +118,16 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     const mapa: Record<string, string> = {};
     for (const o of d.ordens) if (o.notificationId) mapa[o.id] = o.notificationId;
     for (const a of d.agendamentos) if (a.notificationId) mapa[a.id] = a.notificationId;
-    AsyncStorage.setItem(CHAVE_AVISOS, JSON.stringify(mapa)).catch(() => {});
+    AsyncStorage.setItem(chaveAvisos, JSON.stringify(mapa)).catch(() => {});
   };
 
   const recarregar = useCallback(async () => {
     try {
-      const [nuvem, txtAvisos] = await Promise.all([carregarDaNuvem(), AsyncStorage.getItem(CHAVE_AVISOS)]);
+      const [nuvem, txtAvisos] = await Promise.all([
+        acompanhar(carregarDaNuvem()),
+        // sem lista da empresa: usa a única que existia antes de haver troca de empresa
+        AsyncStorage.getItem(chaveAvisos).then((t) => t ?? AsyncStorage.getItem(CHAVE_AVISOS)),
+      ]);
       const avisos: Record<string, string> = txtAvisos ? JSON.parse(txtAvisos) : {};
       const d = nuvem.dados;
       d.ordens = d.ordens.map((o) => (avisos[o.id] ? { ...o, notificationId: avisos[o.id] } : o));
@@ -139,7 +145,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     } finally {
       setCarregado(true);
     }
-  }, []);
+  }, [chaveAvisos]);
 
   // Oferece enviar para a conta os dados que estavam salvos só neste aparelho (versão sem login)
   const oferecerDadosLocais = useCallback(async () => {
@@ -166,9 +172,9 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
             text: 'Enviar',
             onPress: async () => {
               try {
-                if (local) await enviarTudo(local, modelosLocais);
-                else if (modelosLocais.length) await enviarTudo(VAZIO, modelosLocais);
-                if (lojaLocal && user) await salvarLojaNaNuvem(lojaLocal, user.id);
+                if (local) await acompanhar(enviarTudo(local, modelosLocais));
+                else if (modelosLocais.length) await acompanhar(enviarTudo(VAZIO, modelosLocais));
+                if (lojaLocal && user) await acompanhar(salvarLojaNaNuvem(lojaLocal, user.id));
                 await limpar();
                 await recarregar();
                 Alert.alert('Pronto', 'Os dados deste aparelho foram enviados para a sua conta.');
@@ -197,6 +203,10 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     recarregar(); // volta a mostrar o que está de fato na base
   };
 
+  const enfileirar = (gravacao: () => Promise<void>) => {
+    fila.current = acompanhar(fila.current.then(gravacao).catch(falhaAoSalvar));
+  };
+
   const gravarModelos = (lista: ModeloEtiqueta[]) => {
     modelosRef.current = lista;
     setModelos(lista);
@@ -205,13 +215,13 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   const salvarModelo = async (m: ModeloEtiqueta) => {
     const l = modelosRef.current;
     gravarModelos(l.some((x) => x.id === m.id) ? l.map((x) => (x.id === m.id ? m : x)) : [...l, m]);
-    fila.current = fila.current.then(() => salvarModeloNaNuvem(m)).catch(falhaAoSalvar);
+    enfileirar(() => salvarModeloNaNuvem(m));
   };
 
   const removerModelo = async (id: string) => {
     const l = modelosRef.current.filter((x) => x.id !== id);
     gravarModelos(l.length ? l : [modeloPadrao()]);
-    fila.current = fila.current.then(() => removerModeloDaNuvem(id)).catch(falhaAoSalvar);
+    enfileirar(() => removerModeloDaNuvem(id));
   };
 
   const salvarLoja = async (l: DadosLoja) => {
@@ -219,7 +229,8 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     setLoja(l);
     if (!user) return;
     try {
-      await salvarLojaNaNuvem(l, user.id);
+      await acompanhar(salvarLojaNaNuvem(l, user.id));
+      if (l.nome !== loja.nome) await recarregarConta(); // o nome aparece na lista de empresas
     } catch (e) {
       falhaAoSalvar(e);
     }
@@ -232,7 +243,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     ref.current = novo;
     setDados(novo);
     salvarAvisos(novo);
-    fila.current = fila.current.then(() => enviarDiferencas(antes, novo)).catch(falhaAoSalvar);
+    enfileirar(() => enviarDiferencas(antes, novo));
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const nomeCliente = (id: string) => ref.current.clientes.find((c) => c.id === id)?.nome ?? 'cliente';
@@ -270,7 +281,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         historico: [{ data: o.dataEntrada, status: o.status, nota: 'Equipamento recebido' }],
       };
     }
-    final.notificationId = await avisoDaOrdem(final, nomeCliente(final.clienteId));
+    final.notificationId = await avisoDaOrdem(final, nomeCliente(final.clienteId), dono ?? '');
     gravar((d) => ({
       ...d,
       proximoNumero: existente ? d.proximoNumero : d.proximoNumero + 1,
@@ -289,7 +300,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       dataSaida: status === 'entregue' ? agora : status === 'cancelado' ? o.dataSaida : null,
       historico: [...o.historico, { data: agora, status, nota: nota ?? STATUS[status].label }],
     };
-    final.notificationId = await avisoDaOrdem(final, nomeCliente(final.clienteId));
+    final.notificationId = await avisoDaOrdem(final, nomeCliente(final.clienteId), dono ?? '');
     gravar((d) => ({ ...d, ordens: d.ordens.map((x) => (x.id === id ? final : x)) }));
   };
 
@@ -317,7 +328,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   const salvarAgendamento: Ctx['salvarAgendamento'] = async (a) => {
     const existente = a.id ? ref.current.agendamentos.find((x) => x.id === a.id) : undefined;
     const final: Agendamento = existente ? { ...existente, ...a, id: existente.id } : { ...a, id: uid() };
-    final.notificationId = await avisoDoAgendamento(final);
+    final.notificationId = await avisoDoAgendamento(final, dono ?? '');
     gravar((d) => ({
       ...d,
       agendamentos: existente
@@ -331,7 +342,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     const a = ref.current.agendamentos.find((x) => x.id === id);
     if (!a) return;
     const final = { ...a, concluido: !a.concluido };
-    final.notificationId = await avisoDoAgendamento(final);
+    final.notificationId = await avisoDoAgendamento(final, dono ?? '');
     gravar((d) => ({ ...d, agendamentos: d.agendamentos.map((x) => (x.id === id ? final : x)) }));
   };
 

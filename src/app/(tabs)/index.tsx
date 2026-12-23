@@ -10,6 +10,7 @@ import { AgendamentoItem, estaAtrasada } from '../../components/Itens';
 import { Botao, Card, Chips, Titulo, Vazio } from '../../components/ui';
 import { DIAS_SEMANA, diasEntre, fmtMoeda, inicioDoDia, MESES, MESES_LONGOS, mesmoDia, STATUS, STATUS_ORDEM } from '../../lib/format';
 import { useDeitado, useDesktop, useDuasColunas } from '../../lib/desktop';
+import { useConta } from '../../lib/conta';
 import { useDados } from '../../lib/store';
 import { colors, radius } from '../../theme';
 
@@ -22,6 +23,7 @@ export default function Painel() {
   const deitado = useDeitado();
   const duas = useDuasColunas();
   const { ordens, agendamentos, cliente, alternarAgendamento, carregado, loja } = useDados();
+  const { empresas } = useConta();
   const [periodo, setPeriodo] = useState<Periodo>('7d');
   const agora = new Date();
 
@@ -115,6 +117,11 @@ export default function Painel() {
             <Text style={st.marca} numberOfLines={1}>{(loja.nome || 'Assistência ML').toUpperCase()}</Text>
             <Text style={st.nicho}>DRONES & VIDEO GAMES</Text>
           </View>
+          {empresas.length > 1 && !desktop && (
+            <Pressable onPress={() => router.push('/trocar-empresa')} hitSlop={6} style={st.btnContato} accessibilityRole="button" accessibilityLabel="Trocar de empresa">
+              <Ionicons name="swap-horizontal" size={20} color={colors.primary} />
+            </Pressable>
+          )}
           <Pressable onPress={() => router.push('/ajustes')} hitSlop={10} style={st.btnContato} accessibilityLabel="Contatos">
             <Ionicons name="chatbubbles-outline" size={20} color={colors.primary} />
           </Pressable>
@@ -266,7 +273,7 @@ const st = StyleSheet.create({
   heroDesktop: { paddingHorizontal: 28, paddingBottom: 28 },
   hero: { paddingHorizontal: 20, paddingBottom: 24, overflow: 'hidden' },
   heroTopo: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 28 },
-  logo: { width: 44, height: 44, borderRadius: 22, borderWidth: 1.5, borderColor: colors.neon },
+  logo: { width: 44, height: 44, borderRadius: 10, borderWidth: 1, borderColor: colors.primary + '55' },
   marca: { color: colors.text, fontWeight: '800', letterSpacing: 2, fontSize: 14 },
   nicho: { color: colors.primary, fontWeight: '700', letterSpacing: 1.5, fontSize: 10, marginTop: 1 },
   btnContato: {

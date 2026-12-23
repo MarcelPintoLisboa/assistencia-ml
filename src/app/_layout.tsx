@@ -15,6 +15,7 @@ import { TravaBiometria } from '../components/TravaBiometria';
 import { AuthProvider, useAuth } from '../lib/auth';
 import { ContaProvider, useConta } from '../lib/conta';
 import { prepararNotificacoes } from '../lib/notifications';
+import { abrirEmpresaDoAviso } from '../lib/empresaAtiva';
 import { DataProvider, useDados } from '../lib/store';
 import { tituloErro } from '../lib/supabase';
 import { colors } from '../theme';
@@ -36,8 +37,9 @@ export default function RootLayout() {
     prepararNotificacoes();
     if (Platform.OS === 'web') return;
     // Ao tocar num aviso, abre a tela correspondente.
-    const sub = Notifications.addNotificationResponseReceivedListener((resp) => {
+    const sub = Notifications.addNotificationResponseReceivedListener(async (resp) => {
       const data = resp.notification.request.content.data as Record<string, string> | undefined;
+      await abrirEmpresaDoAviso(data?.empresaId);
       if (data?.ordemId) router.push({ pathname: '/ordem/[id]', params: { id: data.ordemId } });
       else if (data?.agendamentoId) router.push({ pathname: '/agendamento/novo', params: { id: data.agendamentoId } });
     });
@@ -155,6 +157,9 @@ function Carregamento() {
           <Stack.Screen name="loja" options={{ title: 'Empresa e documentos' }} />
           <Stack.Screen name="usuarios/index" options={{ title: 'Usuários' }} />
           <Stack.Screen name="usuarios/novo" options={{ title: 'Novo acesso', presentation: 'modal' }} />
+          <Stack.Screen name="usuarios/editar" options={{ title: 'Usuário' }} />
+          <Stack.Screen name="trocar-empresa" options={{ title: 'Trocar de empresa' }} />
+          <Stack.Screen name="empresas" options={{ title: 'Empresas' }} />
           <Stack.Screen name="acessos" options={{ title: 'Empresas e acessos' }} />
           <Stack.Screen name="senha" options={{ title: 'Trocar senha', presentation: 'modal' }} />
         </Stack>

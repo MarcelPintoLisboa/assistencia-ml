@@ -25,7 +25,7 @@ type Item = {
 export function MenuLateral() {
   const caminho = usePathname();
   const { sair } = useAuth();
-  const { ehAdmin, ehAdminGeral, email } = useConta();
+  const { ehAdmin, ehAdminGeral, email, empresas } = useConta();
   const { loja, agendamentos, ordens } = useDados();
 
   const hoje = new Date().toDateString();
@@ -46,8 +46,9 @@ export function MenuLateral() {
     ? [
         { rotulo: 'Indicadores', icone: 'stats-chart-outline', href: '/admin', ativoEm: ['/admin'] },
         { rotulo: 'Etiquetas', icone: 'pricetags-outline', href: '/etiquetas', ativoEm: ['/etiquetas', '/etiqueta'] },
-        { rotulo: 'Empresa', icone: 'business-outline', href: '/loja', ativoEm: ['/loja'] },
+        { rotulo: 'Minha empresa', icone: 'storefront-outline', href: '/loja', ativoEm: ['/loja'] },
         { rotulo: 'Usuários', icone: 'person-add-outline', href: '/usuarios', ativoEm: ['/usuarios'] },
+        ...(ehAdminGeral ? [{ rotulo: 'Empresas', icone: 'business-outline', href: '/empresas', ativoEm: ['/empresas'] } satisfies Item] : []),
         { rotulo: 'Empresas e acessos', icone: 'key-outline', href: '/acessos', ativoEm: ['/acessos'] },
       ]
     : [];
@@ -85,6 +86,11 @@ export function MenuLateral() {
           <Text style={st.nome} numberOfLines={1}>{loja.nome || 'Assistência ML'}</Text>
           <Text style={st.sub}>Drones & Video Games</Text>
         </View>
+        {empresas.length > 1 && (
+          <Pressable onPress={() => router.navigate('/trocar-empresa')} hitSlop={10} accessibilityRole="button" accessibilityLabel="Trocar de empresa">
+            <Ionicons name="swap-horizontal" size={20} color={colors.primary} />
+          </Pressable>
+        )}
       </View>
 
       <View style={st.rapidas}>
@@ -153,7 +159,7 @@ function ItemMenu({ item, ativo }: { item: Item; ativo: boolean }) {
 const st = StyleSheet.create({
   menu: { width: LARGURA_MENU, backgroundColor: colors.bgAlt, borderRightWidth: 1, borderRightColor: colors.border, paddingTop: 18 },
   marca: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, marginBottom: 16 },
-  logo: { width: 44, height: 44, borderRadius: 22, borderWidth: 1.5, borderColor: colors.neon },
+  logo: { width: 44, height: 44, borderRadius: 10, borderWidth: 1, borderColor: colors.primary + '55' },
   nome: { color: colors.text, fontWeight: '800', fontSize: 15 },
   sub: { color: colors.textMuted, fontSize: 11 },
   rapidas: { flexDirection: 'row', gap: 8, paddingHorizontal: 12, marginBottom: 14 },

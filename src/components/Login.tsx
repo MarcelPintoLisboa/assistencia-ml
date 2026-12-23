@@ -41,7 +41,7 @@ export default function Login() {
         <ScrollView contentContainerStyle={s.scroll} keyboardShouldPersistTaps="handled">
           <View style={[s.marca, deitado && { height: 110, marginBottom: 12 }]}>
             <ArteGamer escurecer={false} />
-            <Image source={require('../../assets/logo.png')} style={[s.logo, deitado && { width: 90, height: 90, borderRadius: 45 }]} contentFit="cover" accessibilityLabel="Logo" />
+            <Image source={require('../../assets/logo.png')} style={[s.logo, deitado && { width: 90, height: 90, borderRadius: 20 }]} contentFit="cover" accessibilityLabel="Logo" />
           </View>
           <Text style={s.app}>Assistência ML</Text>
           <Text style={s.sub}>Ordens, clientes e vendas salvos na nuvem.</Text>
@@ -93,7 +93,7 @@ const s = StyleSheet.create({
     width: '100%', height: 230, borderRadius: radius.lg, marginBottom: 18, overflow: 'hidden',
     alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.primary + '55',
   },
-  logo: { width: 170, height: 170, borderRadius: 85, borderWidth: 2, borderColor: colors.neon },
+  logo: { width: 170, height: 170, borderRadius: 38, borderWidth: 1, borderColor: colors.primary + '55' },
   app: { color: colors.text, fontSize: 26, fontWeight: '800', textAlign: 'center' },
   sub: { color: colors.textSec, textAlign: 'center', marginTop: 6, marginBottom: 22 },
   card: { backgroundColor: colors.card, borderRadius: radius.lg, padding: 20, borderWidth: 1, borderColor: colors.border },

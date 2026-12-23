@@ -5,13 +5,14 @@ import 'react-native-url-polyfill/auto';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { AppState, Platform } from 'react-native';
+import { fetchDaEmpresa } from './empresaAtiva';
 import { fetchComRenovacao } from './sessao';
 
 export const SUPABASE_URL = 'https://eoowbybfrbmjxcjfniuu.supabase.co';
 export const SUPABASE_ANON_KEY = 'sb_publishable_n5kj7FP4nEklOtYOt5GgKw_GpRUXs_t';
 
 export const supabase: SupabaseClient = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
-  global: { fetch: fetchComRenovacao(() => supabase.auth) },
+  global: { fetch: fetchDaEmpresa(fetchComRenovacao(() => supabase.auth)) },
   auth: {
     storage: AsyncStorage,
     autoRefreshToken: true,

@@ -1,0 +1,65 @@
+// Empresa aberta neste aparelho. Vai no cabeçalho x-empresa de cada consulta, e o banco confere se a
+// pessoa tem acesso a ela (função assistencia_dono). Cada aparelho pode estar em uma empresa diferente.
+import AsyncStorage from '@react-native-async-storage/async-storage';
+
+let ativa: string | null = null;
+export const empresaAtiva = () => ativa;
+export function definirEmpresaAtiva(id: string | null) {
+  ativa = id;
+}
+
+// A escolha fica aqui, e não no estado das telas: o roteador pode recriar o app inteiro ao navegar.
+let usuarioAtual: string | null = null;
+/** Outra pessoa entrou neste aparelho: não herda a empresa que estava aberta. */
+export function definirUsuario(id: string) {
+  if (usuarioAtual !== id) ativa = null;
+  usuarioAtual = id;
+}
+
+const chave = (usuario: string) => `@assistencia-ml/empresa-v1/${usuario}`;
+export const lerEmpresaSalva = (usuario: string) => AsyncStorage.getItem(chave(usuario)).catch(() => null);
+export const salvarEmpresaEscolhida = (usuario: string, id: string) => AsyncStorage.setItem(chave(usuario), id).catch(() => {});
+
+/** fetch que informa a empresa aberta nas consultas ao banco. */
+export const fetchDaEmpresa =
+  (base: typeof fetch): typeof fetch =>
+  (entrada, init) => {
+    const url = typeof entrada === 'string' ? entrada : entrada instanceof URL ? entrada.href : entrada.url;
+    if (!ativa || !url.includes('/rest/v1/')) return base(entrada, init);
+    const headers = new Headers(init?.headers);
+    headers.set('x-empresa', ativa);
+    return base(entrada, { ...init, headers });
+  };
+
+// Cargas e gravações em andamento. A troca de empresa espera todas terminarem: uma gravação da empresa
+// anterior não pode sair com o cabeçalho da nova.
+const emAndamento = new Set<Promise<unknown>>();
+export function acompanhar<T>(p: Promise<T>): Promise<T> {
+  emAndamento.add(p);
+  const fim = () => {
+    emAndamento.delete(p);
+  };
+  p.then(fim, fim);
+  return p;
+}
+export async function esperarPendencias() {
+  while (emAndamento.size) await Promise.allSettled([...emAndamento]);
+}
+
+// Aviso (notificação) de outra empresa: abre a empresa dele antes da tela. Se o app ainda está
+// abrindo, a empresa fica anotada para a primeira carga.
+let trocar: ((id: string) => Promise<void>) | null = null;
+let pedida: string | null = null;
+export function registrarTroca(fn: ((id: string) => Promise<void>) | null) {
+  trocar = fn;
+}
+export async function abrirEmpresaDoAviso(id: string | undefined) {
+  if (!id) return;
+  if (trocar) await trocar(id);
+  else pedida = id;
+}
+export function consumirEmpresaPedida() {
+  const id = pedida;
+  pedida = null;
+  return id;
+}

@@ -1,20 +1,18 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Badge, Botao, Card, Titulo } from '../../components/ui';
-import {
-  ADMIN_PRINCIPAL, alterarMembro, gerarSenhaProvisoria, listarMembros, redefinirSenha, removerMembro, useConta,
-} from '../../lib/conta';
+import { listarMembros, useConta } from '../../lib/conta';
 import { mensagemErro } from '../../lib/supabase';
 import type { Membro } from '../../lib/types';
 import { colors, radius } from '../../theme';
 
-// Usuários de uma empresa. O admin da empresa vê só a dele; o admin geral abre qualquer uma por Acessos.
+// Usuários de uma empresa (sem parâmetro, a aberta).
 export default function Usuarios() {
-  const { ehAdmin, ehAdminGeral, dono, email, empresa: nomeMinhaEmpresa } = useConta();
+  const { ehAdmin, dono, email, empresa: nomeMinhaEmpresa } = useConta();
   const params = useLocalSearchParams<{ empresa?: string; nome?: string }>();
-  const empresa = (ehAdminGeral && params.empresa) || dono;
+  const empresa = params.empresa || dono;
   const nomeEmpresa = empresa === dono ? nomeMinhaEmpresa : params.nome ?? '';
   const [lista, setLista] = useState<Membro[] | null>(null);
   const [erro, setErro] = useState('');
@@ -40,60 +38,6 @@ export default function Usuarios() {
     );
   }
 
-  const fazer = async (fn: () => Promise<void>) => {
-    try {
-      await fn();
-      carregar();
-    } catch (e) {
-      Alert.alert('Não foi possível alterar', mensagemErro(e));
-    }
-  };
-
-  const novaSenha = (m: Membro) => {
-    const senha = gerarSenhaProvisoria();
-    Alert.alert('Nova senha provisória', `Gerar a senha provisória "${senha}" para ${m.email}? A senha atual deixa de funcionar.`, [
-      { text: 'Cancelar', style: 'cancel' },
-      {
-        text: 'Gerar',
-        onPress: () =>
-          fazer(async () => {
-            await redefinirSenha(m.id, senha);
-            Alert.alert('Senha redefinida', `Passe para ${m.email}:\n\nSenha provisória: ${senha}\n\nNo próximo acesso a pessoa cria a própria senha.`);
-          }),
-      },
-    ]);
-  };
-
-  const opcoes = (m: Membro) => {
-    const protegido = m.email === ADMIN_PRINCIPAL || m.dono || m.email === email;
-    const botoes: { text: string; style?: 'cancel' | 'destructive'; onPress?: () => void }[] = [];
-    if (!protegido) {
-      botoes.push(
-        { text: m.admin ? 'Tornar usuário' : 'Tornar administrador', onPress: () => fazer(() => alterarMembro(m.id, { admin: !m.admin })) },
-        { text: m.ativo ? 'Desativar acesso' : 'Reativar acesso', onPress: () => fazer(() => alterarMembro(m.id, { ativo: !m.ativo })) },
-      );
-    }
-    if (ehAdminGeral && m.email !== email) botoes.push({ text: 'Gerar nova senha provisória', onPress: () => novaSenha(m) });
-    if (!protegido) {
-      botoes.push({
-        text: 'Remover da empresa',
-        style: 'destructive',
-        onPress: () =>
-          Alert.alert('Remover usuário', `${m.email} deixará de acessar os dados da empresa.`, [
-            { text: 'Cancelar', style: 'cancel' },
-            { text: 'Remover', style: 'destructive', onPress: () => fazer(() => removerMembro(m.id)) },
-          ]),
-      });
-    }
-    if (!botoes.length) {
-      const motivo = m.email === email
-        ? 'Peça a outro administrador para alterar a sua permissão.'
-        : `${m.email} é ${m.dono ? 'o dono da empresa' : 'o administrador geral'} e não pode ser alterado.`;
-      return Alert.alert(m.nome || m.email, motivo);
-    }
-    Alert.alert(m.nome || m.email, m.email, [...botoes, { text: 'Fechar', style: 'cancel' }]);
-  };
-
   return (
     <>
       <Stack.Screen options={{ title: nomeEmpresa ? `Usuários · ${nomeEmpresa}` : 'Usuários' }} />
@@ -101,7 +45,7 @@ export default function Usuarios() {
         <Botao
           label="Adicionar usuário"
           icon="person-add"
-          onPress={() => router.push({ pathname: '/usuarios/novo', params: { empresa: empresa ?? '', nome: nomeEmpresa } })}
+          onPress={() => router.push({ pathname: '/usuarios/novo', params: { empresa: empresa ?? '', admin: lista?.length === 0 ? '1' : '' } })}
         />
 
         <Titulo>Usuários da empresa</Titulo>
@@ -119,14 +63,16 @@ export default function Usuarios() {
         {lista && lista.length > 0 && (
           <Card style={{ paddingVertical: 4 }}>
             {lista.map((m, k) => (
-              <Pressable key={m.id} onPress={() => opcoes(m)} style={({ pressed }) => [k > 0 && st.borda, pressed && { opacity: 0.7 }]}>
+              <Pressable key={m.id} onPress={() => router.push({ pathname: '/usuarios/editar', params: { email: m.email, empresa: empresa ?? '' } })}
+                accessibilityRole="button"
+                style={({ pressed }) => [k > 0 && st.borda, pressed && { opacity: 0.7 }]}>
                 <Linha m={m} voce={m.email === email} />
               </Pressable>
             ))}
           </Card>
         )}
         <Text style={st.nota}>
-          Toque em um usuário para trocar a permissão, desativar ou remover. Administradores fazem tudo no app; usuários não
+          Toque em um usuário para escolher as empresas dele, trocar a permissão, gerar nova senha ou remover o acesso. Administradores fazem tudo no app; usuários não
           veem custos e indicadores, não excluem produtos, não cancelam vendas e não alteram a empresa.
         </Text>
       </ScrollView>
