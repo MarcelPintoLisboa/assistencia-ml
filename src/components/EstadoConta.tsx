@@ -3,13 +3,15 @@ import { useState } from 'react';
 import { ActivityIndicator, Alert, StyleSheet, Text, View } from 'react-native';
 import { useAuth } from '../lib/auth';
 import { useConta } from '../lib/conta';
-import { mensagemErro } from '../lib/supabase';
+import { fmtDataHora } from '../lib/format';
+import { relogioAtrasado } from '../lib/sessao';
+import { mensagemErro, tituloErro } from '../lib/supabase';
 import { colors } from '../theme';
 import { Botao } from './ui';
 
 // Telas entre o login e o app: e-mail sem acesso, acesso desativado ou erro ao ler a conta.
 export function EstadoConta() {
-  const { sair } = useAuth();
+  const { sair, session } = useAuth();
   const { erro, situacao, email, recarregarConta } = useConta();
   const [ocupado, setOcupado] = useState(false);
 
@@ -24,9 +26,15 @@ export function EstadoConta() {
     }
   };
 
-  let icone: keyof typeof Ionicons.glyphMap = 'cloud-offline';
-  let titulo = 'Sem conexão';
   let texto = mensagemErro(erro);
+  let titulo = tituloErro(texto);
+  let icone: keyof typeof Ionicons.glyphMap =
+    titulo === 'Sem conexão' ? 'cloud-offline' : titulo === 'Sessão expirada' ? 'time-outline' : 'alert-circle-outline';
+  if (erro && relogioAtrasado(session?.access_token)) {
+    icone = 'time-outline';
+    titulo = 'Relógio do aparelho atrasado';
+    texto = `Este aparelho está marcando ${fmtDataHora(new Date().toISOString())}. Acerte a data e a hora, de preferência no automático, e toque em Tentar de novo.`;
+  }
   if (!erro && situacao === 'desativado') {
     icone = 'lock-closed';
     titulo = 'Acesso desativado';

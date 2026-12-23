@@ -16,6 +16,7 @@ import { AuthProvider, useAuth } from '../lib/auth';
 import { ContaProvider, useConta } from '../lib/conta';
 import { prepararNotificacoes } from '../lib/notifications';
 import { DataProvider, useDados } from '../lib/store';
+import { tituloErro } from '../lib/supabase';
 import { colors } from '../theme';
 
 const tema = {
@@ -103,8 +104,8 @@ function Carregamento() {
   if (erroCarga) {
     return (
       <Centro>
-        <Ionicons name="cloud-offline" size={48} color={colors.textSec} />
-        <Text style={{ fontSize: 18, fontWeight: '700', color: colors.text, marginTop: 12 }}>Sem conexão</Text>
+        <Ionicons name={tituloErro(erroCarga) === 'Sem conexão' ? 'cloud-offline' : 'alert-circle-outline'} size={48} color={colors.textSec} />
+        <Text style={{ fontSize: 18, fontWeight: '700', color: colors.text, marginTop: 12 }}>{tituloErro(erroCarga)}</Text>
         <Text style={{ color: colors.textSec, textAlign: 'center', marginTop: 6 }}>{erroCarga}</Text>
         <Pressable
           onPress={recarregar}
