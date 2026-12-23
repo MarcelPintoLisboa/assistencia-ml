@@ -4,6 +4,7 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Alert, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, useWindowDimensions, View } from 'react-native';
 import { EtiquetaPreview } from '../../components/EtiquetaPreview';
+import { FaltaPreencher, useObrigatorios } from '../../components/Obrigatorios';
 import { Botao, Campo, Card, Chips, Rotulo, Titulo } from '../../components/ui';
 import { comLoja, modeloPadrao, novoModelo, TAMANHOS } from '../../lib/etiqueta';
 import { escolherImagem } from '../../lib/imagens';
@@ -43,7 +44,10 @@ export default function EditarModelo() {
     }
   };
 
+  const obrigatorios = useObrigatorios({ nome: !m.nome.trim() && { nome: tr('Nome do modelo') } });
+
   const salvar = async () => {
+    if (!obrigatorios.conferir()) return;
     await salvarModelo(m);
     router.back();
   };
@@ -98,7 +102,7 @@ export default function EditarModelo() {
 
         <Titulo>{tr('Aparência')}</Titulo>
         <Card>
-          <Campo label={tr('Nome do modelo')} value={m.nome} onChangeText={(t) => set('nome', t)} />
+          <Campo label={`${tr('Nome do modelo')} *`} erro={obrigatorios.erro('nome')} value={m.nome} onChangeText={(t) => set('nome', t)} />
           <Rotulo>{tr('Tamanho do papel')}</Rotulo>
           <Chips
             opcoes={(Object.keys(TAMANHOS) as TamanhoEtiqueta[]).map((t) => ({ value: t, label: TAMANHOS[t].label }))}
@@ -142,6 +146,7 @@ export default function EditarModelo() {
         </Card>
         <Text style={{ color: colors.textMuted, fontSize: 12, marginTop: 8 }}>{tr('Os defeitos marcados na OS sempre aparecem.')}</Text>
 
+        <FaltaPreencher nomes={obrigatorios.nomes} />
         <Botao label={tr('Salvar modelo')} icon="checkmark" onPress={salvar} style={{ marginTop: 24 }} />
         <Botao
           label={tr('Duplicar modelo')}

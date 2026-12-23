@@ -2,6 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
 import { type ComponentRef, useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from 'react-native';
+import { useObrigatorios } from '../components/Obrigatorios';
 import { Botao, Busca, Campo, Card, Titulo } from '../components/ui';
 import { excluirEmpresa, listarEmpresas, salvarEmpresa, useConta } from '../lib/conta';
 import { mensagemErro } from '../lib/supabase';
@@ -32,6 +33,8 @@ export default function Empresas() {
 
   useFocusEffect(carregar);
 
+  const obrigatorios = useObrigatorios({ nome: !nome.trim() && { nome: tr('Nome da empresa'), msg: tr('Informe o nome da empresa.') } });
+
   if (!ehAdminGeral) {
     return (
       <View style={st.centro}>
@@ -49,6 +52,7 @@ export default function Empresas() {
   const editar = (e: Empresa) => {
     // a empresa aberta tem tela completa (logo, documentos), que também guarda o nome
     if (e.id === dono) return router.push('/loja');
+    obrigatorios.recomecar();
     setEditando(e.id);
     setNome(e.nome);
     rolagem.current?.scrollTo({ y: 0, animated: true });
@@ -57,7 +61,7 @@ export default function Empresas() {
   const salvar = async () => {
     const limpo = nome.trim();
     if (salvando) return;
-    if (!limpo) return Alert.alert(tr('Atenção'), tr('Informe o nome da empresa.'));
+    if (!obrigatorios.conferir()) return;
     if (lista?.some((e) => e.id !== editando && e.nome.trim().toLowerCase() === limpo.toLowerCase())) {
       return Alert.alert(tr('Atenção'), tr('Já existe uma empresa chamada "{0}".', limpo));
     }
@@ -66,6 +70,7 @@ export default function Empresas() {
       const id = await salvarEmpresa(editando, limpo);
       const nova = !editando;
       limpar();
+      obrigatorios.recomecar();
       carregar();
       recarregarConta(); // lista da troca de empresa
       if (nova) {
@@ -93,7 +98,10 @@ export default function Empresas() {
           onPress: async () => {
             try {
               await excluirEmpresa(e.id);
-              if (editando === e.id) limpar();
+              if (editando === e.id) {
+                limpar();
+                obrigatorios.recomecar();
+              }
               carregar();
               recarregarConta();
             } catch (err) {
@@ -114,7 +122,8 @@ export default function Empresas() {
       <ScrollView ref={rolagem} contentContainerStyle={{ padding: 16, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
         <Card>
           <Campo
-            label={editando ? tr('Editar empresa') : tr('Nova empresa')}
+            label={`${editando ? tr('Editar empresa') : tr('Nova empresa')} *`}
+            erro={obrigatorios.erro('nome')}
             value={nome}
             onChangeText={setNome}
             placeholder={tr('Ex.: Assistência Silva')}
@@ -127,7 +136,7 @@ export default function Empresas() {
             icon={editando ? 'checkmark' : 'add'}
             onPress={salvar}
           />
-          {!!editando && <Botao label={tr('Cancelar')} variante="secundario" onPress={limpar} style={{ marginTop: 10 }} />}
+          {!!editando && <Botao label={tr('Cancelar')} variante="secundario" onPress={() => { limpar(); obrigatorios.recomecar(); }} style={{ marginTop: 10 }} />}
         </Card>
 
         <Titulo>{tr('Empresas cadastradas')}</Titulo>

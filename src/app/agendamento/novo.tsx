@@ -1,7 +1,8 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text } from 'react-native';
 import { CampoData } from '../../components/CampoData';
+import { FaltaPreencher, useObrigatorios } from '../../components/Obrigatorios';
 import { Botao, Campo, Card, Chips, Rotulo, s as ui } from '../../components/ui';
 import { LEMBRETES, TIPO_AG } from '../../lib/format';
 import { useDados } from '../../lib/store';
@@ -27,11 +28,13 @@ export default function NovoAgendamento() {
   const [ordemId] = useState<string | null>(atual?.ordemId ?? ordemInicial?.id ?? null);
   const [notas, setNotas] = useState(atual?.notas ?? '');
 
+  const obrigatorios = useObrigatorios({
+    titulo: !titulo.trim() && { nome: tr('Título') },
+    data: !data && { nome: tr('Data e hora') },
+  });
+
   const salvar = async () => {
-    if (!titulo.trim() || !data) {
-      const msg = tr('Informe o título e a data.');
-      return Platform.OS === 'web' ? globalThis.alert?.(msg) : Alert.alert(tr('Atenção'), msg);
-    }
+    if (!obrigatorios.conferir() || !data) return;
     await salvarAgendamento({
       id: atual?.id,
       titulo: titulo.trim(),
@@ -63,8 +66,8 @@ export default function NovoAgendamento() {
             valor={tipo}
             onChange={setTipo}
           />
-          <Campo label={tr('Título *')} value={titulo} onChangeText={setTitulo} placeholder={tr('Ex.: Visita técnica — troca de fonte')} />
-          <CampoData label={tr('Data e hora *')} valor={data} onChange={setData} />
+          <Campo label={tr('Título *')} value={titulo} onChangeText={setTitulo} placeholder={tr('Ex.: Visita técnica — troca de fonte')} erro={obrigatorios.erro('titulo')} />
+          <CampoData label={tr('Data e hora *')} valor={data} onChange={setData} erro={obrigatorios.erro('data')} />
           <Rotulo>{tr('Lembrete')}</Rotulo>
           <Chips opcoes={LEMBRETES.map((l) => ({ value: l.min, label: l.label }))} valor={lembrete} onChange={setLembrete} />
           {clientes.length > 0 && (
@@ -90,6 +93,7 @@ export default function NovoAgendamento() {
           )}
           <Campo label={tr('Procedimentos / observações')} value={notas} onChangeText={setNotas} multiline placeholder={tr('O que precisa ser feito, o que levar…')} />
         </Card>
+        <FaltaPreencher nomes={obrigatorios.nomes} />
         <Botao label={tr('Salvar agendamento')} icon="checkmark" onPress={salvar} style={{ marginTop: 20 }} />
         {atual && <Botao label={tr('Excluir agendamento')} variante="perigo" icon="trash-outline" onPress={excluir} style={{ marginTop: 12 }} />}
       </ScrollView>

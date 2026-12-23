@@ -1,14 +1,15 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { CampoData } from '../../components/CampoData';
 import { FichaEnvioForm } from '../../components/FichaEnvioForm';
-import { Botao, Campo, Card, Chips, Rotulo, s as ui, Titulo } from '../../components/ui';
+import { FaltaPreencher, useObrigatorios } from '../../components/Obrigatorios';
+import { Botao, Campo, Card, Chips, ErroCampo, Rotulo, s as ui, Titulo } from '../../components/ui';
 import {
   defeitosSugeridos, ehDrone, exemplosEquipamento, fmtMoeda, parseMoeda, PRIORIDADE, procedimentosSugeridos, STATUS, STATUS_ORDEM, TIPOS_EQUIPAMENTO, uid,
 } from '../../lib/format';
-import { faltaNaFicha, limparObjeto } from '../../lib/fichas';
+import { limparObjeto } from '../../lib/fichas';
 import { useDados } from '../../lib/store';
 import type { FichaEnvio, ItemOrcamento, Prioridade, Procedimento, StatusOS } from '../../lib/types';
 import { colors, criarEstilos, radius } from '../../theme';
@@ -72,17 +73,22 @@ export default function NovaOrdem() {
     setNovoProc('');
   };
 
-  const erro = (msg: string) => (Platform.OS === 'web' ? globalThis.alert?.(msg) : Alert.alert(tr('Atenção'), msg));
+  const escolha = tr('Escolha uma opção.');
+  const semModelo = !marca.trim() && !modelo.trim();
+  const obrigatorios = useObrigatorios({
+    nomeNovo: novoCliente && !nomeNovo.trim() && { nome: tr('Nome do cliente') },
+    cliente: !novoCliente && !clienteId && { nome: tr('Cliente'), msg: tr('Selecione o cliente.') },
+    modelo: semModelo && { nome: tr('Marca ou modelo do equipamento'), msg: tr('Informe a marca ou o modelo.') },
+    defeito: !defeito.trim() && !defeitos.length && { nome: tr('Defeito do aparelho'), msg: tr('Marque ou descreva o defeito.') },
+    // a ficha de envio é obrigatória nas OS novas (as antigas podem ser editadas sem ela)
+    fichaTipo: !atual && !fichaEnvio.tipo && { nome: tr('Tipo da ficha de envio (manutenção ou retorno)'), msg: escolha },
+    fichaOrigem: !atual && !fichaEnvio.origem && { nome: tr('De quem é o aparelho'), msg: escolha },
+    fichaSituacao: !atual && !fichaEnvio.situacao && { nome: tr('Se o aparelho liga'), msg: escolha },
+  });
 
   const salvar = async () => {
     // valida tudo antes de cadastrar o cliente novo, para não criar cliente sem OS
-    if (novoCliente && !nomeNovo.trim()) return erro(tr('Informe o nome do cliente.'));
-    if (!novoCliente && !clienteId) return erro(tr('Selecione o cliente.'));
-    if (!marca.trim() && !modelo.trim()) return erro(tr('Informe a marca ou o modelo do equipamento.'));
-    if (!defeito.trim() && !defeitos.length) return erro(tr('Marque ou descreva o defeito.'));
-    // a ficha de envio é obrigatória nas OS novas (as antigas podem ser editadas sem ela)
-    const falta = atual ? '' : faltaNaFicha(fichaEnvio);
-    if (falta) return erro(falta);
+    if (!obrigatorios.conferir()) return;
     let cid = clienteId;
     if (novoCliente) {
       const c = await salvarCliente({
@@ -129,11 +135,11 @@ export default function NovaOrdem() {
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <Stack.Screen options={{ title: atual ? tr('Editar OS #{0}', atual.numero) : tr('Nova ordem de serviço') }} />
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
-        <Titulo>{tr('Cliente')}</Titulo>
+        <Titulo>{tr('Cliente')} *</Titulo>
         <Card>
           {novoCliente ? (
             <>
-              <Campo label={tr('Nome *')} value={nomeNovo} onChangeText={setNomeNovo} placeholder={tr('Nome do cliente')} />
+              <Campo label={tr('Nome *')} value={nomeNovo} onChangeText={setNomeNovo} placeholder={tr('Nome do cliente')} erro={obrigatorios.erro('nomeNovo')} />
               <Campo label={tr('Telefone / WhatsApp')} value={telNovo} onChangeText={setTelNovo} keyboardType="phone-pad" placeholder="(00) 00000-0000" />
               <Campo label={tr('Endereço')} value={endNovo} onChangeText={setEndNovo} />
               <Campo label={tr('RG ou CPF')} value={docNovo} onChangeText={setDocNovo} keyboardType="numbers-and-punctuation" />
@@ -150,7 +156,7 @@ export default function NovaOrdem() {
                 onChangeText={setBuscaCliente}
                 placeholder={tr('Buscar cliente…')}
                 placeholderTextColor={colors.textMuted}
-                style={[ui.input, { marginBottom: 10 }]}
+                style={[ui.input, { marginBottom: 10 }, !!obrigatorios.erro('cliente') && { borderColor: colors.critical }]}
               />
               <View style={ui.chips}>
                 {clientesFiltrados.map((c) => (
@@ -163,6 +169,9 @@ export default function NovaOrdem() {
                   </Pressable>
                 ))}
               </View>
+              {!!obrigatorios.erro('cliente') && (
+                <View style={{ marginTop: -8, marginBottom: 12 }}><ErroCampo msg={obrigatorios.erro('cliente')} /></View>
+              )}
               <Pressable onPress={() => setNovoCliente(true)} style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}>
                 <Ionicons name="person-add-outline" size={16} color={colors.primary} />
                 <Text style={st.link}>{tr('Cadastrar novo cliente')}</Text>
@@ -177,10 +186,10 @@ export default function NovaOrdem() {
           <Chips opcoes={TIPOS_EQUIPAMENTO.map((t) => ({ value: t, label: t }))} valor={tipo} onChange={setTipo} />
           <View style={{ flexDirection: 'row', gap: 10 }}>
             <View style={{ flex: 1 }}>
-              <Campo label={tr('Marca')} value={marca} onChangeText={setMarca} placeholder={ex.marca} />
+              <Campo label={tr('Marca *')} value={marca} onChangeText={setMarca} placeholder={ex.marca} erro={obrigatorios.erro('modelo')} />
             </View>
             <View style={{ flex: 1 }}>
-              <Campo label={tr('Modelo')} value={modelo} onChangeText={setModelo} placeholder={ex.modelo} />
+              <Campo label={tr('Modelo *')} value={modelo} onChangeText={setModelo} placeholder={ex.modelo} erro={obrigatorios.erro('modelo')} />
             </View>
           </View>
           <View style={{ flexDirection: 'row', gap: 10 }}>
@@ -192,12 +201,12 @@ export default function NovaOrdem() {
             </View>
           </View>
           <Campo label={tr('Acessórios deixados')} value={acessorios} onChangeText={setAcessorios} placeholder={ex.acessorios} />
-          <Rotulo>{tr('Defeitos (toque para marcar — saem na etiqueta)')}</Rotulo>
+          <Rotulo erro={!!obrigatorios.erro('defeito')}>{tr('Defeitos (toque para marcar — saem na etiqueta)')} *</Rotulo>
           <View style={ui.chips}>
             {[...defeitosSugeridos(tipo), ...defeitos.filter((d) => !defeitosSugeridos(tipo).includes(d))].map((d) => {
               const on = defeitos.includes(d);
               return (
-                <Pressable key={d} onPress={() => alternarDefeito(d)} style={[ui.chip, on && { borderColor: colors.critical, backgroundColor: colors.critical + '22' }]}>
+                <Pressable key={d} onPress={() => alternarDefeito(d)} style={[ui.chip, !!obrigatorios.erro('defeito') && { borderColor: colors.critical }, on && { borderColor: colors.critical, backgroundColor: colors.critical + '22' }]}>
                   <Text style={[ui.chipTxt, on && { color: colors.text }]}>{on ? '✓ ' : ''}{tr(d)}</Text>
                 </Pressable>
               );
@@ -216,12 +225,12 @@ export default function NovaOrdem() {
               <Ionicons name="add" size={22} color={colors.bg} />
             </Pressable>
           </View>
-          <Campo label={tr('Relato do cliente / estado do aparelho')} value={defeito} onChangeText={setDefeito} multiline placeholder={tr('O que o cliente relatou, riscos, marcas de uso…')} />
+          <Campo label={tr('Relato do cliente / estado do aparelho')} value={defeito} onChangeText={setDefeito} multiline placeholder={tr('O que o cliente relatou, riscos, marcas de uso…')} erro={obrigatorios.erro('defeito')} />
           <Campo label={tr('Diagnóstico técnico')} value={diagnostico} onChangeText={setDiagnostico} multiline placeholder={tr('Preenchido após avaliação')} />
         </Card>
 
         <Titulo>{tr('Ficha de envio para assistência')}</Titulo>
-        <FichaEnvioForm ficha={fichaEnvio} onChange={setFichaEnvio} drone={ehDrone(tipo)} cor={cor} onCor={setCor} />
+        <FichaEnvioForm erros={{ tipo: obrigatorios.erro('fichaTipo'), origem: obrigatorios.erro('fichaOrigem'), situacao: obrigatorios.erro('fichaSituacao') }} ficha={fichaEnvio} onChange={setFichaEnvio} drone={ehDrone(tipo)} cor={cor} onCor={setCor} />
 
         <Titulo>{tr('Andamento')}</Titulo>
         <Card>
@@ -315,6 +324,7 @@ export default function NovaOrdem() {
           </View>
         </Card>
 
+        <FaltaPreencher nomes={obrigatorios.nomes} />
         <Botao label={atual ? tr('Salvar alterações') : tr('Abrir ordem de serviço')} icon="checkmark" onPress={salvar} style={{ marginTop: 24 }} />
       </ScrollView>
     </KeyboardAvoidingView>

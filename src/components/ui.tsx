@@ -128,34 +128,44 @@ export function Botao({
   );
 }
 
-export function Campo({ label, ...props }: TextInputProps & { label: string }) {
+/** Aviso vermelho embaixo de um campo. */
+export function ErroCampo({ msg }: { msg?: string }) {
+  return msg ? <Text style={s.erroCampo}>{msg}</Text> : null;
+}
+
+/** erro = aviso embaixo do campo, que fica vermelho (ver Obrigatorios.tsx). */
+export function Campo({ label, erro, ...props }: TextInputProps & { label: string; erro?: string }) {
   return (
     <View style={{ marginBottom: space.md }}>
-      <Text style={s.label}>{label}</Text>
+      <Rotulo erro={!!erro}>{label}</Rotulo>
       <TextInput
         placeholderTextColor={colors.textMuted}
         {...props}
-        style={[s.input, props.multiline && { minHeight: 80, textAlignVertical: 'top' }, props.style]}
+        style={[s.input, props.multiline && { minHeight: 80, textAlignVertical: 'top' }, props.style, !!erro && { borderColor: colors.critical }]}
       />
+      <ErroCampo msg={erro} />
     </View>
   );
 }
 
-export function Rotulo({ children }: { children: React.ReactNode }) {
-  return <Text style={s.label}>{children}</Text>;
+export function Rotulo({ children, erro }: { children: React.ReactNode; erro?: boolean }) {
+  return <Text style={[s.label, erro && { color: colors.critical }]}>{children}</Text>;
 }
 
 export function Chips<T extends string | number>({
   opcoes,
   valor,
   onChange,
+  erro,
 }: {
   opcoes: { value: T; label: string; color?: string }[];
   valor: T;
   onChange: (v: T) => void;
+  erro?: string;
 }) {
   return (
-    <View style={s.chips}>
+    <>
+    <View style={[s.chips, !!erro && { marginBottom: 0 }]}>
       {opcoes.map((o) => {
         const ativo = o.value === valor;
         const cor = o.color ?? colors.primary;
@@ -166,13 +176,15 @@ export function Chips<T extends string | number>({
               toque();
               onChange(o.value);
             }}
-            style={[s.chip, ativo && { backgroundColor: cor + '26', borderColor: cor }]}
+            style={[s.chip, !!erro && { borderColor: colors.critical }, ativo && { backgroundColor: cor + '26', borderColor: cor }]}
           >
             <Text style={[s.chipTxt, ativo && { color: colors.text }]}>{tr(o.label)}</Text>
           </Pressable>
         );
       })}
     </View>
+    {!!erro && <View style={{ marginBottom: space.md }}><ErroCampo msg={erro} /></View>}
+    </>
   );
 }
 
@@ -182,16 +194,18 @@ export function Escolha<T extends string>({
   opcoes,
   valor,
   onChange,
+  erro,
 }: {
   rotulo: string;
   opcoes: { value: T; label: string; color?: string }[];
   valor: T | undefined;
   onChange: (v: T | undefined) => void;
+  erro?: string;
 }) {
   return (
     <>
-      <Rotulo>{rotulo}</Rotulo>
-      <Chips opcoes={opcoes} valor={(valor ?? '') as T} onChange={(v) => onChange(v === valor ? undefined : v)} />
+      <Rotulo erro={!!erro}>{rotulo}</Rotulo>
+      <Chips opcoes={opcoes} valor={(valor ?? '') as T} onChange={(v) => onChange(v === valor ? undefined : v)} erro={erro} />
     </>
   );
 }
@@ -352,6 +366,7 @@ export const s = criarEstilos(() => ({
     paddingVertical: 11,
     fontSize: 15,
   },
+  erroCampo: { color: colors.critical, fontSize: 12, fontWeight: '600', marginTop: 5 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: space.md },
   chip: {
     paddingHorizontal: 12,

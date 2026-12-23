@@ -1,6 +1,5 @@
 // Opções e resumos das fichas em papel (ficha de entrada do produto e ficha de envio p/ assistência).
 import type { FichaEnvio, ModeloConsole } from './types';
-import { tr } from './idioma';
 
 export const MODELOS_CONSOLE: { value: ModeloConsole; label: string }[] = [
   { value: 'xbox360', label: 'Xbox 360' },
@@ -39,12 +38,6 @@ export const SERVICOS_CONSOLE = [
 ];
 
 const rotuloModelo = (m?: ModeloConsole) => MODELOS_CONSOLE.find((x) => x.value === m)?.label ?? '';
-
-/** Campos obrigatórios da ficha ao abrir uma OS nova. Devolve a mensagem do que falta, ou ''. */
-export function faltaNaFicha(f: FichaEnvio): string {
-  const falta = [!f.tipo && tr('Manutenção ou Retorno'), !f.origem && tr('Cliente ou Loja'), !f.situacao && tr('se o aparelho liga')].filter(Boolean);
-  return falta.length ? tr('Ficha de envio: marque {0}.', falta.join(', ')) : '';
-}
 
 /** Linhas curtas da ficha (para a etiqueta e a tela da OS). Só devolve o que foi preenchido. */
 export function resumoFichaEnvio(f: FichaEnvio | null | undefined): { rot: string; val: string }[] {

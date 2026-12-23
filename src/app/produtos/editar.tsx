@@ -3,6 +3,7 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Alert, KeyboardAvoidingView, Platform, ScrollView, Switch, Text, View } from 'react-native';
 import { FichaEntradaForm, limparFicha } from '../../components/FichaEntradaForm';
+import { FaltaPreencher, useObrigatorios } from '../../components/Obrigatorios';
 import { Botao, Campo, Card, Chips, Rotulo } from '../../components/ui';
 import { fmtMoeda, parseMoeda } from '../../lib/format';
 import { numeroWhatsapp } from '../../lib/contato';
@@ -51,25 +52,20 @@ export default function EditarProduto() {
   const nPreco = parseMoeda(preco);
   const nCusto = parseMoeda(custo);
 
+  const obrigatorios = useObrigatorios({
+    condicao: !condicao && { nome: tr('Condição (novo ou usado)'), msg: tr('Obrigatório: escolha se o produto é novo ou usado.') },
+    nome: !nome.trim() && { nome: tr('Nome do produto') },
+    celular: !!celular.trim() && !numeroWhatsapp(celular) && { nome: tr('Celular para contato'), msg: tr('Celular inválido. Use DDD + número, ex.: (81) 98888-7777.') },
+  });
+
   /** Grava o produto; devolve o id (ou null se faltou algo). */
   const gravar = async () => {
-    if (!nome.trim()) {
-      Alert.alert(tr('Atenção'), tr('Informe o nome do produto.'));
-      return null;
-    }
-    if (!condicao) {
-      Alert.alert(tr('Atenção'), tr('Escolha se o produto é novo ou usado.'));
-      return null;
-    }
+    if (!obrigatorios.conferir()) return null;
     // ficha vazia: não envia nada (ou limpa, se o produto já tinha uma)
     const fichaFinal = limparFicha(ficha) ?? (p?.ficha ? null : undefined);
     // foto e modelo: só envia quando há valor ou quando estão sendo apagados
     const fotoFinal = foto ?? (p?.foto ? null : undefined);
     const modeloFinal = modelo.trim() || (p?.modelo ? '' : undefined);
-    if (celular.trim() && !numeroWhatsapp(celular)) {
-      Alert.alert(tr('Atenção'), tr('Celular inválido. Use DDD + número, ex.: (81) 98888-7777.'));
-      return null;
-    }
     const celularFinal = celular.trim() || (p?.celular ? '' : undefined);
     const salvo = await salvarProduto({
       ...(fichaFinal !== undefined ? { ficha: fichaFinal } : {}),
@@ -157,7 +153,7 @@ export default function EditarProduto() {
             valor={categoria}
             onChange={setCategoria}
           />
-          <Rotulo>{tr('Condição *')}</Rotulo>
+          <Rotulo erro={!!obrigatorios.erro('condicao')}>{tr('Condição *')}</Rotulo>
           <Chips<'novo' | 'usado' | ''>
             opcoes={[
               { value: 'novo', label: tr('Novo'), color: colors.good },
@@ -165,11 +161,14 @@ export default function EditarProduto() {
             ]}
             valor={condicao ?? ''}
             onChange={(v) => setCondicao(v || undefined)}
+            erro={obrigatorios.erro('condicao')}
           />
-          <Text style={{ color: condicao ? colors.textSec : colors.warning, fontSize: 12, marginTop: -4, marginBottom: 12 }}>
-            {!condicao ? tr('Obrigatório: escolha se o produto é novo ou usado.') : usado ? tr('Garantia de 90 dias na venda.') : tr('Produto novo, na garantia padrão.')}
-          </Text>
-          <Campo label={tr('Nome *')} value={nome} onChangeText={setNome} placeholder={tr('Ex.: DJI Mini 4 Pro Fly More')} />
+          {!!condicao && (
+            <Text style={{ color: colors.textSec, fontSize: 12, marginTop: -4, marginBottom: 12 }}>
+              {usado ? tr('Garantia de 90 dias na venda.') : tr('Produto novo, na garantia padrão.')}
+            </Text>
+          )}
+          <Campo label={tr('Nome *')} value={nome} onChangeText={setNome} placeholder={tr('Ex.: DJI Mini 4 Pro Fly More')} erro={obrigatorios.erro('nome')} />
           <View style={{ flexDirection: 'row', gap: 10 }}>
             <View style={{ flex: 1 }}>
               <Campo label={tr('Marca')} value={marca} onChangeText={setMarca} />
@@ -183,6 +182,7 @@ export default function EditarProduto() {
             label={tr('Celular para contato (WhatsApp)')}
             value={celular}
             onChangeText={setCelular}
+            erro={obrigatorios.erro('celular')}
             keyboardType="phone-pad"
             placeholder={loja.telefone ? tr('Vazio = {0} (da loja)', loja.telefone) : '(00) 00000-0000'}
           />
@@ -213,6 +213,7 @@ export default function EditarProduto() {
           {toggle(tr('Disponível para venda'), ativo, setAtivo)}
         </Card>
         <FichaEntradaForm ficha={ficha} onChange={setFicha} abertaInicial={!!p?.ficha} />
+        <FaltaPreencher nomes={obrigatorios.nomes} />
         <Botao label={tr('Salvar produto')} icon="checkmark" onPress={salvar} style={{ marginTop: 20 }} />
         <Botao label={tr('Publicar no story do Instagram')} variante="secundario" icon="logo-instagram" onPress={abrirStory} style={{ marginTop: 10 }} />
         {p && ehAdmin && <Botao label={tr('Excluir produto')} variante="perigo" icon="trash-outline" onPress={excluir} style={{ marginTop: 10 }} />}

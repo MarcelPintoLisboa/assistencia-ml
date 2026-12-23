@@ -2,7 +2,8 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, ScrollView, Text } from 'react-native';
 import { EscolhaEmpresas } from '../../components/EscolhaEmpresas';
-import { Botao, Campo, Card, Rotulo } from '../../components/ui';
+import { FaltaPreencher, useObrigatorios } from '../../components/Obrigatorios';
+import { Botao, Campo, Card, ErroCampo, Rotulo } from '../../components/ui';
 import { definirAcessos, gerarSenhaProvisoria, listarEmpresas, type Papel, useConta } from '../../lib/conta';
 import { mensagemErro } from '../../lib/supabase';
 import type { Empresa } from '../../lib/types';
@@ -34,17 +35,21 @@ export default function NovoAcesso() {
       .catch((e) => setErro(mensagemErro(e)));
   }, [params.empresa, dono]);
 
+  const acessos = Object.entries(papeis).filter(([, p]) => p !== 'nenhum').map(([empresa, papel]) => ({ empresa, papel }));
+  const obrigatorios = useObrigatorios({
+    nome: !nome.trim() && { nome: tr('Nome da pessoa') },
+    email: !/^\S+@\S+\.\S+$/.test(email.trim()) && { nome: tr('E-mail (login)'), msg: tr('Informe um e-mail válido.') },
+    senha: senha.length < 6 && { nome: tr('Senha provisória'), msg: tr('A senha provisória precisa ter pelo menos 6 caracteres.') },
+    acessos: !acessos.length && { nome: tr('Empresas com acesso'), msg: tr('Escolha pelo menos uma empresa.') },
+  });
+
   if (!ehAdmin) {
     return <Text style={{ color: colors.textSec, padding: 24, textAlign: 'center' }}>{tr('Somente administradores podem cadastrar usuários.')}</Text>;
   }
 
   const salvar = async () => {
     setErro('');
-    const acessos = Object.entries(papeis).filter(([, p]) => p !== 'nenhum').map(([empresa, papel]) => ({ empresa, papel }));
-    if (!nome.trim()) return setErro(tr('Informe o nome da pessoa.'));
-    if (!/^\S+@\S+\.\S+$/.test(email.trim())) return setErro(tr('Informe um e-mail válido.'));
-    if (senha.length < 6) return setErro(tr('A senha provisória precisa ter pelo menos 6 caracteres.'));
-    if (!acessos.length) return setErro(tr('Escolha pelo menos uma empresa.'));
+    if (!obrigatorios.conferir()) return;
     setEnviando(true);
     try {
       const r = await definirAcessos({ nome, email, senha, acessos });
@@ -65,20 +70,22 @@ export default function NovoAcesso() {
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView contentContainerStyle={{ padding: 16 }} keyboardShouldPersistTaps="handled">
         <Card>
-          <Campo label={tr('Nome da pessoa *')} value={nome} onChangeText={setNome} placeholder={tr('Nome do usuário')} />
-          <Campo label={tr('E-mail (login) *')} value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" autoCorrect={false} />
-          <Campo label={tr('Senha provisória *')} value={senha} onChangeText={setSenha} autoCapitalize="none" autoCorrect={false} placeholder={tr('Mínimo de 6 caracteres')} />
+          <Campo label={tr('Nome da pessoa *')} value={nome} onChangeText={setNome} placeholder={tr('Nome do usuário')} erro={obrigatorios.erro('nome')} />
+          <Campo label={tr('E-mail (login) *')} value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" autoCorrect={false} erro={obrigatorios.erro('email')} />
+          <Campo label={tr('Senha provisória *')} value={senha} onChangeText={setSenha} autoCapitalize="none" autoCorrect={false} placeholder={tr('Mínimo de 6 caracteres')} erro={obrigatorios.erro('senha')} />
           <Botao label={tr('Gerar outra senha')} variante="secundario" icon="refresh" onPress={() => setSenha(gerarSenhaProvisoria())} />
         </Card>
 
-        <Card style={{ marginTop: 12 }}>
-          <Rotulo>{tr('Empresas com acesso *')}</Rotulo>
+        <Card style={{ marginTop: 12, ...(obrigatorios.erro('acessos') && { borderColor: colors.critical }) }}>
+          <Rotulo erro={!!obrigatorios.erro('acessos')}>{tr('Empresas com acesso *')}</Rotulo>
+          <ErroCampo msg={obrigatorios.erro('acessos')} />
           {empresas ? (
             <EscolhaEmpresas empresas={empresas} papeis={papeis} onChange={setPapeis} />
           ) : (
             !erro && <ActivityIndicator color={colors.primary} style={{ alignSelf: 'flex-start', marginVertical: 12 }} />
           )}
         </Card>
+        <FaltaPreencher nomes={obrigatorios.nomes} />
         {!!erro && <Text style={{ color: colors.critical, fontWeight: '600', marginTop: 14 }}>{erro}</Text>}
         {enviando ? (
           <ActivityIndicator color={colors.primary} style={{ marginTop: 24 }} />

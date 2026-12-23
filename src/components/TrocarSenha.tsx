@@ -5,6 +5,7 @@ import { useAuth } from '../lib/auth';
 import { useConta } from '../lib/conta';
 import { mensagemErro } from '../lib/supabase';
 import { colors, criarEstilos } from '../theme';
+import { FaltaPreencher, useObrigatorios } from './Obrigatorios';
 import { Botao, Campo, Card } from './ui';
 import { tr } from '../lib/idioma';
 
@@ -20,10 +21,14 @@ export function TrocarSenha({ primeiroAcesso, aoConcluir }: { primeiroAcesso?: b
   const [erro, setErro] = useState('');
   const [enviando, setEnviando] = useState(false);
 
+  const obrigatorios = useObrigatorios({
+    senha: senha.length < 6 && { nome: tr('Nova senha'), msg: tr('A senha precisa ter pelo menos 6 caracteres.') },
+    repetir: senha !== repetir && { nome: tr('Repita a nova senha'), msg: tr('As duas senhas não são iguais.') },
+  });
+
   const salvar = async () => {
     setErro('');
-    if (senha.length < 6) return setErro(tr('A senha precisa ter pelo menos 6 caracteres.'));
-    if (senha !== repetir) return setErro(tr('As duas senhas não são iguais.'));
+    if (!obrigatorios.conferir()) return;
     setEnviando(true);
     try {
       await definirSenha(senha);
@@ -49,9 +54,10 @@ export function TrocarSenha({ primeiroAcesso, aoConcluir }: { primeiroAcesso?: b
           </>
         )}
         <Card>
-          <Campo label={tr('Nova senha')} value={senha} onChangeText={setSenha} secureTextEntry autoCapitalize="none" placeholder={tr('Mínimo de 6 caracteres')} textContentType="newPassword" />
-          <Campo label={tr('Repita a nova senha')} value={repetir} onChangeText={setRepetir} secureTextEntry autoCapitalize="none" textContentType="newPassword" onSubmitEditing={salvar} />
+          <Campo label={tr('Nova senha')} erro={obrigatorios.erro('senha')} value={senha} onChangeText={setSenha} secureTextEntry autoCapitalize="none" placeholder={tr('Mínimo de 6 caracteres')} textContentType="newPassword" />
+          <Campo label={tr('Repita a nova senha')} erro={obrigatorios.erro('repetir')} value={repetir} onChangeText={setRepetir} secureTextEntry autoCapitalize="none" textContentType="newPassword" onSubmitEditing={salvar} />
         </Card>
+        <FaltaPreencher nomes={obrigatorios.nomes} />
         {!!erro && <Text style={{ color: colors.critical, fontWeight: '600', marginTop: 14 }}>{erro}</Text>}
         {enviando ? (
           <ActivityIndicator color={colors.primary} style={{ marginTop: 24 }} />

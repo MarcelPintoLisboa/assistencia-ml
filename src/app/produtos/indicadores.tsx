@@ -59,7 +59,7 @@ export default function IndicadoresProdutos() {
   const produtos = useMemo(() => todos.filter((p) => !p.excluido), [todos]);
   const [f, setF] = useState(FILTROS_INICIAIS);
   const [periodo, setPeriodo] = useState<Periodo>('30d');
-  const [filtrosAbertos, setFiltrosAbertos] = useState(true);
+  const [filtrosAbertos, setFiltrosAbertos] = useState(false);
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((x) => ({ ...x, [k]: v }));
 
   // opções que só aparecem quando existem nos cadastros

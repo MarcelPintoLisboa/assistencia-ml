@@ -3,6 +3,7 @@ import { Image } from 'expo-image';
 import { router, Stack } from 'expo-router';
 import { useState } from 'react';
 import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, Switch, Text, View } from 'react-native';
+import { FaltaPreencher, useObrigatorios } from '../components/Obrigatorios';
 import { Botao, Campo, Card, Titulo } from '../components/ui';
 import { LOJA_PADRAO } from '../lib/documentos';
 import { escolherImagem } from '../lib/imagens';
@@ -14,6 +15,7 @@ import { tr } from '../lib/idioma';
 export default function Loja() {
   const { loja, salvarLoja, ehAdmin } = useDados();
   const [l, setL] = useState<DadosLoja>(loja);
+  const obrigatorios = useObrigatorios({ nome: !l.nome?.trim() && { nome: tr('Nome da empresa'), msg: tr('Informe o nome da empresa.') } });
   if (!ehAdmin) {
     return (
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 12 }}>
@@ -76,7 +78,7 @@ export default function Loja() {
 
         <Titulo>{tr('Cabeçalho')}</Titulo>
         <Card>
-          <Campo label={tr('Nome da empresa')} value={l.nome} onChangeText={(t) => set('nome', t)} />
+          <Campo label={`${tr('Nome da empresa')} *`} erro={obrigatorios.erro('nome')} value={l.nome} onChangeText={(t) => set('nome', t)} />
           <Campo label={tr('Slogan ou ramo (aparece embaixo do nome)')} placeholder={tr('Ex.: Drones & Video Games')} maxLength={60} value={l.slogan} onChangeText={(t) => set('slogan', t)} />
           <Campo label={tr('Endereço')} value={l.endereco} onChangeText={(t) => set('endereco', t)} />
           <Campo label={tr('Telefone')} value={l.telefone} onChangeText={(t) => set('telefone', t)} keyboardType="phone-pad" />
@@ -97,10 +99,12 @@ export default function Loja() {
           </Pressable>
         </Card>
 
+        <FaltaPreencher nomes={obrigatorios.nomes} />
         <Botao
           label={tr('Salvar')}
           icon="checkmark"
           onPress={async () => {
+            if (!obrigatorios.conferir()) return;
             await salvarLoja(l);
             router.back();
           }}

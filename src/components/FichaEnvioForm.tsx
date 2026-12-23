@@ -21,12 +21,15 @@ export function FichaEnvioForm({
   drone,
   cor,
   onCor,
+  erros = {},
 }: {
   ficha: FichaEnvio;
   onChange: (f: FichaEnvio) => void;
   drone: boolean;
   cor: string;
   onCor: (c: string) => void;
+  /** avisos dos campos obrigatórios que faltam */
+  erros?: { tipo?: string; origem?: string; situacao?: string };
 }) {
   const set = <K extends keyof FichaEnvio>(k: K, v: FichaEnvio[K]) => onChange({ ...ficha, [k]: v });
   const aparelho = drone ? 'Drone' : tr('Console');
@@ -36,8 +39,8 @@ export function FichaEnvioForm({
       <Text style={{ color: colors.textSec, fontSize: 12, marginBottom: 12 }}>
         {tr('Campos com * são obrigatórios ao abrir a OS. O que for marcado sai na etiqueta e na ficha impressa.')}
       </Text>
-      <Escolha rotulo={tr('Tipo *')} opcoes={opcoes(TIPO_ENVIO)} valor={ficha.tipo} onChange={(v) => set('tipo', v)} />
-      <Escolha rotulo={tr('De quem é o aparelho *')} opcoes={opcoes(ORIGEM_ENVIO)} valor={ficha.origem} onChange={(v) => set('origem', v)} />
+      <Escolha rotulo={tr('Tipo *')} opcoes={opcoes(TIPO_ENVIO)} valor={ficha.tipo} onChange={(v) => set('tipo', v)} erro={erros.tipo} />
+      <Escolha rotulo={tr('De quem é o aparelho *')} opcoes={opcoes(ORIGEM_ENVIO)} valor={ficha.origem} onChange={(v) => set('origem', v)} erro={erros.origem} />
       <Escolha
         rotulo={tr('{0} chegou *', aparelho)}
         opcoes={(Object.keys(SITUACAO) as (keyof typeof SITUACAO)[])
@@ -45,6 +48,7 @@ export function FichaEnvioForm({
           .map((k) => ({ value: k, label: SITUACAO[k], color: k === 'liga' ? colors.good : colors.critical }))}
         valor={ficha.situacao}
         onChange={(v) => set('situacao', v)}
+        erro={erros.situacao}
       />
       <Escolha rotulo={tr('{0} com defeito?', aparelho)} opcoes={SIM_NAO} valor={simNao(ficha.defeito)} onChange={(v) => set('defeito', deSimNao(v))} />
 

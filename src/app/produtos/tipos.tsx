@@ -2,6 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Stack } from 'expo-router';
 import { type ComponentRef, useMemo, useRef, useState } from 'react';
 import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from 'react-native';
+import { useObrigatorios } from '../../components/Obrigatorios';
 import { Botao, Campo, Card, Rotulo, Titulo, toque } from '../../components/ui';
 import { useDados } from '../../lib/store';
 import { ICONES_TIPO } from '../../lib/tipos';
@@ -23,7 +24,10 @@ export default function TiposDeProduto() {
     return m;
   }, [produtos]);
 
+  const obrigatorios = useObrigatorios({ nome: !nome.trim() && { nome: tr('Nome do tipo'), msg: tr('Informe o nome do tipo.') } });
+
   const limpar = () => {
+    obrigatorios.recomecar();
     setEditando(undefined);
     setNome('');
     setIcone(ICONES_TIPO[0]);
@@ -37,6 +41,7 @@ export default function TiposDeProduto() {
   };
 
   const salvar = async () => {
+    if (!obrigatorios.conferir()) return;
     try {
       await salvarTipo({ id: editando, nome, icone });
       limpar();
@@ -69,7 +74,8 @@ export default function TiposDeProduto() {
         {tiposDisponiveis ? (
           <Card>
             <Campo
-              label={editando ? tr('Alterar tipo') : tr('Novo tipo')}
+              label={`${editando ? tr('Alterar tipo') : tr('Novo tipo')} *`}
+              erro={obrigatorios.erro('nome')}
               value={nome}
               onChangeText={setNome}
               placeholder={tr('Ex.: Celulares')}

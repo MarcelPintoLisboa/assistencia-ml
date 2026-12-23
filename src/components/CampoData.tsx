@@ -3,7 +3,7 @@ import React, { useState } from 'react';
 import { Modal, Pressable, ScrollView, Text, View } from 'react-native';
 import { DIAS_SEMANA, fmtData, fmtDataHora, MESES_LONGOS, mesmoDia } from '../lib/format';
 import { colors, criarEstilos, radius } from '../theme';
-import { Botao, s as ui, toque } from './ui';
+import { Botao, ErroCampo, Rotulo, s as ui, toque } from './ui';
 import { tr } from '../lib/idioma';
 
 /** Seletor de data/hora próprio — funciona igual em Android, iOS e web, sem módulos nativos extras. */
@@ -13,12 +13,14 @@ export function CampoData({
   onChange,
   comHora = true,
   opcional = false,
+  erro,
 }: {
   label: string;
   valor: string | null;
   onChange: (iso: string | null) => void;
   comHora?: boolean;
   opcional?: boolean;
+  erro?: string;
 }) {
   const [aberto, setAberto] = useState(false);
   const base = valor ? new Date(valor) : new Date();
@@ -51,8 +53,8 @@ export function CampoData({
 
   return (
     <View style={{ marginBottom: 12 }}>
-      <Text style={ui.label}>{label}</Text>
-      <Pressable onPress={abrir} style={[ui.input, st.campo]}>
+      <Rotulo erro={!!erro}>{label}</Rotulo>
+      <Pressable onPress={abrir} style={[ui.input, st.campo, !!erro && { borderColor: colors.critical }]}>
         <Ionicons name="calendar-outline" size={18} color={colors.primary} />
         <Text style={{ color: valor ? colors.text : colors.textMuted, fontSize: 15, flex: 1 }}>
           {valor ? (comHora ? fmtDataHora(valor) : fmtData(valor)) : tr('Selecionar')}
@@ -63,6 +65,7 @@ export function CampoData({
           </Pressable>
         )}
       </Pressable>
+      <ErroCampo msg={erro} />
 
       <Modal visible={aberto} transparent supportedOrientations={['portrait', 'landscape']} animationType="fade" onRequestClose={() => setAberto(false)}>
         <Pressable style={st.fundo} onPress={() => setAberto(false)}>
