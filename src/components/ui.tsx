@@ -12,7 +12,7 @@ import {
   ViewStyle,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useDesktop } from '../lib/desktop';
+import { useDeitado, useDesktop } from '../lib/desktop';
 import { colors, radius, space } from '../theme';
 
 type IconName = keyof typeof Ionicons.glyphMap;
@@ -32,7 +32,7 @@ export function Card({ children, style, onPress }: { children: React.ReactNode; 
 
 /**
  * Título da tela com botão principal. Celular: título e botão largo embaixo.
- * Desktop: título à esquerda e botão compacto à direita, como em sistemas desktop.
+ * Desktop e celular deitado: título à esquerda e botão compacto à direita, como em sistemas desktop.
  */
 export function CabecalhoTela({
   titulo, botao, children,
@@ -42,7 +42,8 @@ export function CabecalhoTela({
   children?: React.ReactNode;
 }) {
   const desktop = useDesktop();
-  if (!desktop) {
+  const deitado = useDeitado();
+  if (!desktop && !deitado) {
     return (
       <>
         <Text style={[s.h1, { marginBottom: 6 }]}>{titulo}</Text>
@@ -53,7 +54,7 @@ export function CabecalhoTela({
     );
   }
   return (
-    <View style={s.cabecalhoDesktop}>
+    <View style={[s.cabecalhoDesktop, deitado && { marginTop: 0, marginBottom: 10 }]}>
       <Text style={[s.h1, { marginBottom: 0, flex: 1 }]}>{titulo}</Text>
       {children}
       {botao && <Botao label={botao.label} icon={botao.icon} onPress={botao.onPress} style={{ paddingHorizontal: 22 }} />}
@@ -322,6 +323,7 @@ export const s = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 10,
     marginTop: space.xl,
     marginBottom: space.md,
   },
@@ -340,6 +342,7 @@ export const s = StyleSheet.create({
   botaoTxt: { fontSize: 15, fontWeight: '700' },
   label: { color: colors.textSec, fontSize: 13, fontWeight: '600', marginBottom: 6 },
   input: {
+    minWidth: 0, // no navegador, permite encolher quando divide a linha com outros campos
     backgroundColor: colors.bgAlt,
     borderWidth: 1,
     borderColor: colors.border,

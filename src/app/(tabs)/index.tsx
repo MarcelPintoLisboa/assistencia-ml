@@ -9,7 +9,7 @@ import { GraficoEntradasSaidas, Ponto } from '../../components/GraficoEntradasSa
 import { AgendamentoItem, estaAtrasada } from '../../components/Itens';
 import { Botao, Card, Chips, Titulo, Vazio } from '../../components/ui';
 import { DIAS_SEMANA, diasEntre, fmtMoeda, inicioDoDia, MESES, MESES_LONGOS, mesmoDia, STATUS, STATUS_ORDEM } from '../../lib/format';
-import { useDesktop } from '../../lib/desktop';
+import { useDeitado, useDesktop, useDuasColunas } from '../../lib/desktop';
 import { useDados } from '../../lib/store';
 import { colors, radius } from '../../theme';
 
@@ -19,6 +19,8 @@ type Periodo = '7d' | '30d' | '6m';
 export default function Painel() {
   const insets = useSafeAreaInsets();
   const desktop = useDesktop();
+  const deitado = useDeitado();
+  const duas = useDuasColunas();
   const { ordens, agendamentos, cliente, alternarAgendamento, carregado, loja } = useDados();
   const [periodo, setPeriodo] = useState<Periodo>('7d');
   const agora = new Date();
@@ -105,9 +107,9 @@ export default function Painel() {
   return (
     <ScrollView style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={{ paddingBottom: 32 }}>
       {/* Hero com a imagem da marca */}
-      <View style={[st.hero, { paddingTop: insets.top + 16 }, desktop && st.heroDesktop]}>
+      <View style={[st.hero, { paddingTop: insets.top + 16 }, desktop && st.heroDesktop, deitado && { paddingBottom: 14 }]}>
         <ArteGamer />
-        <View style={st.heroTopo}>
+        <View style={[st.heroTopo, deitado && { marginBottom: 10 }]}>
           <Image source={require('../../../assets/logo.png')} style={st.logo} contentFit="cover" accessibilityLabel="Logo" />
           <View style={{ flex: 1 }}>
             <Text style={st.marca} numberOfLines={1}>{(loja.nome || 'Assistência ML').toUpperCase()}</Text>
@@ -117,8 +119,8 @@ export default function Painel() {
             <Ionicons name="chatbubbles-outline" size={20} color={colors.primary} />
           </Pressable>
         </View>
-        <Text style={st.saudacao}>{saudacao}!</Text>
-        <Text style={st.data}>
+        <Text style={[st.saudacao, deitado && { fontSize: 22 }]}>{saudacao}!</Text>
+        <Text style={[st.data, deitado && { marginBottom: 10 }]}>
           {DIAS_SEMANA[agora.getDay()]}, {agora.getDate()} de {MESES_LONGOS[agora.getMonth()].toLowerCase()}
         </Text>
         <View style={st.heroResumo}>
@@ -139,8 +141,8 @@ export default function Painel() {
           </Card>
         ) : (
           <>
-            <View style={desktop ? st.colunas : undefined}>
-            <View style={desktop ? st.colA : undefined}>
+            <View style={duas ? st.colunas : undefined}>
+            <View style={duas ? st.colA : undefined}>
             {/* Ações rápidas */}
             <View style={st.acoes}>
               <Acao icon="add-circle" label="Nova OS" onPress={() => router.push('/ordem/nova')} />
@@ -187,7 +189,7 @@ export default function Painel() {
             </Card>
 
             </View>
-            <View style={desktop ? st.colB : undefined}>
+            <View style={duas ? st.colB : undefined}>
             <Titulo acao={{ label: 'Ver todas', onPress: () => router.push('/ordens') }}>Equipamentos por etapa</Titulo>
             <Card>
               {ind.porStatus.map(({ s, n }) => (
@@ -258,7 +260,7 @@ function Kpi({ icon, label, valor, pequeno }: { icon: IconName; label: string; v
 }
 
 const st = StyleSheet.create({
-  colunas: { flexDirection: 'row', gap: 24, alignItems: 'flex-start' },
+  colunas: { flexDirection: 'row', gap: 20, alignItems: 'flex-start' },
   colA: { flex: 3, minWidth: 0 },
   colB: { flex: 2, minWidth: 0 },
   heroDesktop: { paddingHorizontal: 28, paddingBottom: 28 },
@@ -328,7 +330,7 @@ const st = StyleSheet.create({
   kpiValor: { color: colors.text, fontSize: 24, fontWeight: '800', fontVariant: ['tabular-nums'] },
   kpiLabel: { color: colors.textSec, fontSize: 12, marginTop: 2 },
   statusLinha: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 7 },
-  statusLabel: { color: colors.text, fontSize: 13, width: 120 },
+  statusLabel: { color: colors.text, fontSize: 13, width: '40%', maxWidth: 130 },
   statusTrilho: { flex: 1, height: 8, backgroundColor: colors.bgAlt, borderRadius: 4, overflow: 'hidden' },
   statusBarra: { height: 8, borderRadius: 4 },
   statusN: { color: colors.text, fontWeight: '700', width: 24, textAlign: 'right', fontVariant: ['tabular-nums'] },

@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react';
 import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Botao, Busca, Campo, Card, Chips, Rotulo, s as ui, Titulo, toque } from '../../components/ui';
 import { fmtMoeda, PAGAMENTO, parseMoeda } from '../../lib/format';
-import { useDesktop } from '../../lib/desktop';
+import { useDesktop, useDuasColunas } from '../../lib/desktop';
 import { itensSemEstoque } from '../../lib/estoque';
 import { useDados } from '../../lib/store';
 import type { FormaPagamento, ItemVenda } from '../../lib/types';
@@ -13,6 +13,7 @@ import { colors, radius } from '../../theme';
 export default function NovaVenda() {
   const { produtos, tipo, clientes, registrarVenda, salvarCliente } = useDados();
   const desktop = useDesktop();
+  const duas = useDuasColunas();
   const [busca, setBusca] = useState('');
   const [itens, setItens] = useState<ItemVenda[]>([]);
   const [desconto, setDesconto] = useState('');
@@ -105,7 +106,7 @@ export default function NovaVenda() {
               <Pressable key={p.id} onPress={() => adicionar(p.id)} style={({ pressed }) => [st.prod, pressed && { opacity: 0.7 }, p.estoque <= 0 && { opacity: 0.45 }]}>
                 <Ionicons name={tipo(p.categoria).icone} size={20} color={colors.primary} />
                 <View style={{ flex: 1 }}>
-                  <Text style={{ color: colors.text, fontWeight: '600' }} numberOfLines={1}>
+                  <Text style={{ color: colors.text, fontWeight: '600' }} numberOfLines={2}>
                     {p.nome}
                   </Text>
                   <Text style={{ color: p.estoque <= 0 ? colors.critical : colors.textSec, fontSize: 12 }}>
@@ -140,7 +141,7 @@ export default function NovaVenda() {
         <Titulo>Carrinho</Titulo>
         <Card>
           {itens.length === 0 ? (
-            <Text style={{ color: colors.textSec }}>{desktop ? 'Clique nos produtos ao lado para adicionar.' : 'Toque nos produtos acima para adicionar.'}</Text>
+            <Text style={{ color: colors.textSec }}>{desktop ? 'Clique nos produtos ao lado para adicionar.' : duas ? 'Toque nos produtos ao lado para adicionar.' : 'Toque nos produtos acima para adicionar.'}</Text>
           ) : (
             itens.map((i, idx) => (
               <View key={i.produtoId} style={st.linha}>
@@ -210,13 +211,13 @@ export default function NovaVenda() {
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <Stack.Screen options={{ title: desktop ? 'Nova venda (F3)' : 'Nova venda', ...(desktop && { contentStyle: { backgroundColor: colors.bg } }) }} />
-      {desktop ? (
-        // Desktop: produtos à esquerda e carrinho/pagamento fixos à direita, como um caixa
+      {duas ? (
+        // Desktop, tablet e celular deitado: produtos à esquerda e carrinho/pagamento fixos à direita, como um caixa
         <View style={{ flex: 1, flexDirection: 'row' }}>
-          <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 24, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
+          <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: desktop ? 24 : 16, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
             {listaProdutos}
           </ScrollView>
-          <ScrollView style={st.ladoCaixa} contentContainerStyle={{ padding: 20, paddingTop: 4, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
+          <ScrollView style={[st.ladoCaixa, desktop ? { width: 440, flexGrow: 0 } : { flex: 1 }]} contentContainerStyle={{ padding: desktop ? 20 : 16, paddingTop: 4, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
             {fechamento}
           </ScrollView>
         </View>
@@ -231,7 +232,7 @@ export default function NovaVenda() {
 }
 
 const st = StyleSheet.create({
-  ladoCaixa: { width: 440, flexGrow: 0, backgroundColor: colors.bgAlt, borderLeftWidth: 1, borderLeftColor: colors.border },
+  ladoCaixa: { backgroundColor: colors.bgAlt, borderLeftWidth: 1, borderLeftColor: colors.border },
   prod: {
     flexDirection: 'row',
     alignItems: 'center',

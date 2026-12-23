@@ -5,7 +5,7 @@ import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Badge, Botao, Busca, CabecalhoTela, Vazio } from '../../components/ui';
 import { fmtDataHora, fmtMoeda, mesmoDia, PAGAMENTO } from '../../lib/format';
-import { useDesktop, useGrade } from '../../lib/desktop';
+import { useDeitado, useDesktop, useGrade } from '../../lib/desktop';
 import { useDados } from '../../lib/store';
 import { colors, radius } from '../../theme';
 
@@ -13,6 +13,7 @@ export default function Vendas() {
   const insets = useSafeAreaInsets();
   const g = useGrade();
   const desktop = useDesktop();
+  const deitado = useDeitado();
   const { vendas, cliente, tipo, ehAdmin } = useDados();
   const [busca, setBusca] = useState('');
 
@@ -25,8 +26,7 @@ export default function Vendas() {
 
   const hoje = vendas.filter((v) => v.status === 'concluida' && mesmoDia(new Date(v.data), new Date()));
 
-  return (
-    <View style={{ flex: 1, paddingTop: desktop ? 24 : insets.top + 12 }}>
+  const topo = (
       <View style={g.conteudo}>
         <CabecalhoTela titulo="Vendas" botao={{ label: desktop ? 'Nova venda (F3)' : 'Nova venda', icon: 'cart', onPress: () => router.push('/venda/nova') }} />
         {ehAdmin && (
@@ -43,11 +43,18 @@ export default function Vendas() {
         </View>
         <Busca value={busca} onChangeText={setBusca} placeholder="Buscar por nº, cliente ou produto" />
       </View>
+  );
+
+  return (
+    <View style={{ flex: 1, paddingTop: desktop ? 24 : insets.top + 12 }}>
+      {!deitado && topo}
       <FlatList
         {...g.lista}
         data={lista}
+        keyboardShouldPersistTaps="handled"
+        ListHeaderComponent={deitado ? <View style={[g.sangria, { marginBottom: 16 }]}>{topo}</View> : undefined}
         keyExtractor={(v) => v.id}
-        contentContainerStyle={[{ paddingTop: 16, paddingBottom: 100 }, g.conteudo]}
+        contentContainerStyle={[{ paddingTop: deitado ? 0 : 16, paddingBottom: 100 }, g.conteudo]}
         renderItem={({ item: v }) => {
           const cat = tipo(v.itens[0]?.categoria ?? 'acessorio');
           return (
@@ -64,14 +71,15 @@ export default function Vendas() {
                   <Text style={st.num}>VENDA #{String(v.numero).padStart(4, '0')}</Text>
                   {v.status === 'cancelada' && <Badge label="Cancelada" color={colors.critical} icon="close-circle-outline" />}
                 </View>
-                <Text style={st.titulo} numberOfLines={1}>
+                <Text style={st.titulo} numberOfLines={desktop ? 1 : 2}>
                   {v.itens.map((i) => (i.qtd > 1 ? `${i.qtd}× ${i.nome}` : i.nome)).join(', ')}
                 </Text>
                 <Text style={st.sub}>
                   {cliente(v.clienteId)?.nome ?? 'Consumidor'} · {PAGAMENTO[v.pagamento]} · {fmtDataHora(v.data)}
                 </Text>
+                {!desktop && <Text style={st.total}>{fmtMoeda(v.total)}</Text>}
               </View>
-              <Text style={st.total}>{fmtMoeda(v.total)}</Text>
+              {desktop && <Text style={st.total}>{fmtMoeda(v.total)}</Text>}
             </Pressable>
             </View>
           );

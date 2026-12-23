@@ -6,7 +6,7 @@ import { FlatList, Pressable, ScrollView, StyleSheet, Text, View } from 'react-n
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Badge, Botao, Busca, CabecalhoTela, Chips, Vazio } from '../../components/ui';
 import { fmtMoeda } from '../../lib/format';
-import { useDesktop, useGrade } from '../../lib/desktop';
+import { useDeitado, useDesktop, useGrade } from '../../lib/desktop';
 import { useDados } from '../../lib/store';
 import { colors, radius } from '../../theme';
 
@@ -17,6 +17,7 @@ export default function Produtos() {
   const insets = useSafeAreaInsets();
   const g = useGrade();
   const desktop = useDesktop();
+  const deitado = useDeitado();
   const { produtos: todos, tipos, tipo, ehAdmin } = useDados();
   // produtos excluídos (exclusão lógica) não aparecem
   const produtos = useMemo(() => todos.filter((p) => !p.excluido), [todos]);
@@ -35,8 +36,8 @@ export default function Produtos() {
       .sort((a, b) => a.nome.localeCompare(b.nome));
   }, [produtos, busca, filtro, condicao]);
 
-  return (
-    <View style={{ flex: 1, paddingTop: desktop ? 24 : insets.top + 12 }}>
+  const topo = (
+    <>
       <View style={g.conteudo}>
         <CabecalhoTela titulo="Produtos" botao={{ label: 'Novo produto', icon: 'add', onPress: () => router.push('/produtos/editar') }} />
         <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 10, gap: 10 }}>
@@ -50,7 +51,7 @@ export default function Produtos() {
         </View>
         <Busca value={busca} onChangeText={setBusca} placeholder="Buscar produto, marca ou SKU" />
       </View>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={[{ paddingTop: 12 }, g.conteudo]}>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0, flexShrink: 0 }} contentContainerStyle={[{ paddingTop: 12 }, g.conteudo]}>
         <Chips<Filtro>
           opcoes={[
             { value: 'todos', label: 'Todos' },
@@ -73,9 +74,17 @@ export default function Produtos() {
           onChange={setCondicao}
         />
       </View>
+    </>
+  );
+
+  return (
+    <View style={{ flex: 1, paddingTop: desktop ? 24 : insets.top + 12 }}>
+      {!deitado && topo}
       <FlatList
         {...g.lista}
         data={lista}
+        keyboardShouldPersistTaps="handled"
+        ListHeaderComponent={deitado ? <View style={g.sangria}>{topo}</View> : undefined}
         keyExtractor={(p) => p.id}
         contentContainerStyle={[{ paddingBottom: 100 }, g.conteudo]}
         renderItem={({ item: p }) => {
@@ -95,9 +104,11 @@ export default function Produtos() {
                 )}
               </View>
               <View style={{ flex: 1, gap: 3 }}>
-                <Text style={st.nome} numberOfLines={1}>
+                <Text style={st.nome} numberOfLines={desktop ? 1 : 2}>
                   {p.nome}
                 </Text>
+                {/* no celular o preço vai embaixo do nome, para não espremer o texto */}
+                {!desktop && <Text style={st.preco}>{fmtMoeda(p.preco)}</Text>}
                 <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}>
                   <Badge label={p.estoque <= 0 ? 'Sem estoque' : `${p.estoque} un.`} color={p.estoque <= 0 ? colors.critical : baixo ? colors.warning : colors.primary} icon={baixo ? 'alert-circle' : 'cube-outline'} />
                   {p.usado ? <Badge label="Usado" color={colors.seriesOut} icon="refresh-outline" /> : <Badge label="Novo" color={colors.good} icon="sparkles-outline" />}
@@ -105,7 +116,7 @@ export default function Produtos() {
                   {ehAdmin && <Text style={{ color: colors.textSec, fontSize: 12 }}>Custo {fmtMoeda(p.custo)} · margem {margem}%</Text>}
                 </View>
               </View>
-              <Text style={st.preco}>{fmtMoeda(p.preco)}</Text>
+              {desktop && <Text style={st.preco}>{fmtMoeda(p.preco)}</Text>}
               <Pressable
                 hitSlop={10}
                 onPress={() => router.push({ pathname: '/produtos/story', params: { id: p.id } })}

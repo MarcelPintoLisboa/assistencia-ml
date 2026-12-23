@@ -1,0 +1,64 @@
+name: Atualizar banco de dados
+
+# Aplica no Supabase os scripts de supabase/migrations que ainda não foram aplicados, em ordem.
+# Roda a cada push na main que mexe nos scripts, ou manualmente (Actions > "Run workflow").
+# Precisa do secret SUPABASE_DB_URL (ver docs/BUILD.md). Sem ele, só avisa e não faz nada.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['supabase/migrations/**', '.github/workflows/atualizar-banco.yml']
+
+permissions:
+  contents: read
+
+# um de cada vez, sem cancelar no meio
+concurrency:
+  group: banco
+  cancel-in-progress: false
+
+jobs:
+  banco:
+    name: Aplicar scripts pendentes
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+      PGOPTIONS: -c client_min_messages=warning
+    steps:
+      - uses: actions/checkout@v4
+      - name: Aplicar
+        run: |
+          set -euo pipefail
+          if [ -z "$DB_URL" ]; then
+            echo "::warning::Secret SUPABASE_DB_URL não configurado: nenhum script foi aplicado. Veja docs/BUILD.md."
+            exit 0
+          fi
+          command -v psql >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client; }
+          # O repositório é público: o resultado das consultas (e-mails) não pode ir para o log (-o /dev/null)
+          sql() { psql "$DB_URL" -X -q -v ON_ERROR_STOP=1 "$@"; }
+
+          if [ "$(sql -Atc "select to_regclass('public.assistencia_migracoes') is null")" = "t" ]; then
+            # primeira vez: registra os scripts que já tinham sido aplicados à mão
+            sql --single-transaction -o /dev/null <<'SQL'
+          create table public.assistencia_migracoes (arquivo text primary key, aplicado_em timestamptz not null default now());
+          alter table public.assistencia_migracoes enable row level security;
+          revoke all on public.assistencia_migracoes from anon, authenticated;
+          insert into public.assistencia_migracoes (arquivo) values
+            ('20261124_equipe_e_permissoes.sql'), ('20261128_fichas.sql'), ('20261223_tipos_de_produto.sql');
+          SQL
+          fi
+
+          for f in supabase/migrations/*.sql; do
+            nome=$(basename "$f")
+            [[ "$nome" =~ ^[0-9a-z_]+\.sql$ ]] || { echo "::error::Nome de script inválido: $nome"; exit 1; }
+            if [ "$(sql -Atc "select count(*) from public.assistencia_migracoes where arquivo = '$nome'")" = "1" ]; then
+              echo "já aplicado: $nome"
+              continue
+            fi
+            echo "aplicando:   $nome"
+            # script e registro na mesma transação: ou entra tudo, ou nada
+            sql --single-transaction -o /dev/null -f "$f" -c "insert into public.assistencia_migracoes (arquivo) values ('$nome')"
+          done
+          echo "Banco atualizado."

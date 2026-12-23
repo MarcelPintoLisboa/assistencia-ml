@@ -3,13 +3,14 @@ import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Botao, Busca, Fab, Vazio } from '../components/ui';
-import { useGrade } from '../lib/desktop';
+import { useDeitado, useGrade } from '../lib/desktop';
 import { useDados } from '../lib/store';
 import { colors, radius } from '../theme';
 
 export default function Clientes() {
   const { clientes, ordens } = useDados();
   const g = useGrade();
+  const deitado = useDeitado();
   const [busca, setBusca] = useState('');
 
   const lista = useMemo(() => {
@@ -19,14 +20,20 @@ export default function Clientes() {
       .sort((a, b) => a.nome.localeCompare(b.nome));
   }, [clientes, busca]);
 
-  return (
-    <View style={{ flex: 1, paddingTop: 12 }}>
+  const topo = (
       <View style={[g.conteudo, { marginBottom: 12 }]}>
         <Busca value={busca} onChangeText={setBusca} placeholder="Buscar por nome, telefone ou e-mail" />
       </View>
+  );
+
+  return (
+    <View style={{ flex: 1, paddingTop: 12 }}>
+      {!deitado && topo}
       <FlatList
         {...g.lista}
         data={lista}
+        keyboardShouldPersistTaps="handled"
+        ListHeaderComponent={deitado ? <View style={g.sangria}>{topo}</View> : undefined}
         keyExtractor={(c) => c.id}
         contentContainerStyle={[{ paddingBottom: 100 }, g.conteudo]}
         renderItem={({ item }) => {

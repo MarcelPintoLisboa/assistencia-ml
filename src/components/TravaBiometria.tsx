@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AppState, Pressable, StyleSheet, Text, View } from 'react-native';
+import { AppState, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useAuth } from '../lib/auth';
 import { autenticar, biometriaAtiva, biometriaSuportada, consumirEntradaComSenha, infoBiometria } from '../lib/biometria';
 import { colors, radius } from '../theme';
@@ -60,7 +60,7 @@ export function TravaBiometria({ children }: { children: React.ReactNode }) {
     <View style={{ flex: 1 }}>
       {children}
       {travado && (
-        <View style={[StyleSheet.absoluteFill, st.tela]}>
+        <ScrollView style={[StyleSheet.absoluteFill, st.tela]} contentContainerStyle={st.conteudo}>
           <View style={st.icone}>
             <Ionicons name={nome === 'Face ID' || nome === 'reconhecimento facial' ? 'scan-outline' : 'finger-print'} size={48} color={colors.primary} />
           </View>
@@ -72,14 +72,15 @@ export function TravaBiometria({ children }: { children: React.ReactNode }) {
           <Pressable onPress={sair} style={{ marginTop: 18, padding: 8 }}>
             <Text style={{ color: colors.primary, fontWeight: '600' }}>Entrar com e-mail e senha</Text>
           </Pressable>
-        </View>
+        </ScrollView>
       )}
     </View>
   );
 }
 
 const st = StyleSheet.create({
-  tela: { backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center', padding: 24, zIndex: 1000, elevation: 1000 },
+  tela: { backgroundColor: colors.bg, zIndex: 1000, elevation: 1000 },
+  conteudo: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
   icone: { width: 96, height: 96, borderRadius: 48, backgroundColor: colors.primary + '1A', alignItems: 'center', justifyContent: 'center' },
   titulo: { color: colors.text, fontSize: 22, fontWeight: '800', marginTop: 18 },
   texto: { color: colors.textSec, marginTop: 6, textAlign: 'center' },

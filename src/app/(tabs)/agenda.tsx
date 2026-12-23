@@ -6,13 +6,14 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AgendamentoItem } from '../../components/Itens';
 import { Botao, Fab, toque, Vazio } from '../../components/ui';
 import { DIAS_SEMANA, inicioDoDia, MESES_LONGOS, mesmoDia } from '../../lib/format';
-import { useDesktop } from '../../lib/desktop';
+import { useDeitado, useDesktop } from '../../lib/desktop';
 import { useDados } from '../../lib/store';
 import { colors, radius } from '../../theme';
 
 export default function Agenda() {
   const insets = useSafeAreaInsets();
   const desktop = useDesktop();
+  const deitado = useDeitado();
   const m = desktop ? 28 : 16;
   const { agendamentos, ordens, cliente, alternarAgendamento } = useDados();
   const [dia, setDia] = useState(inicioDoDia(new Date()));
@@ -49,8 +50,7 @@ export default function Agenda() {
     setSemanaBase(d);
   };
 
-  return (
-    <View style={{ flex: 1, paddingTop: desktop ? 24 : insets.top + 12 }}>
+  const topo = (
       <View style={{ paddingHorizontal: m }}>
         <View style={st.topo}>
           <Text style={st.h1}>Agenda</Text>
@@ -107,13 +107,19 @@ export default function Agenda() {
           </View>
         )}
       </View>
+  );
 
+  return (
+    <View style={{ flex: 1, paddingTop: desktop ? 24 : insets.top + 12 }}>
+      {!deitado && topo}
       <FlatList
         data={doDia}
         keyExtractor={(a) => a.id}
-        contentContainerStyle={{ paddingHorizontal: m, paddingBottom: 100, paddingTop: 12, ...(desktop && { maxWidth: 900 }) }}
+        contentContainerStyle={{ paddingHorizontal: m, paddingBottom: 100, paddingTop: deitado ? 0 : 12, ...(desktop && { maxWidth: 900 }) }}
         ListHeaderComponent={
-          entregasDoDia.length > 0 ? (
+          <>
+          {deitado && <View style={{ marginHorizontal: -m, marginBottom: 12 }}>{topo}</View>}
+          {entregasDoDia.length > 0 && (
             <View style={{ marginBottom: 8 }}>
               <Text style={st.secao}>Previsões de entrega</Text>
               {entregasDoDia.map((o) => (
@@ -131,7 +137,8 @@ export default function Agenda() {
               ))}
               {doDia.length > 0 && <Text style={[st.secao, { marginTop: 12 }]}>Compromissos</Text>}
             </View>
-          ) : undefined
+          )}
+          </>
         }
         renderItem={({ item }) => (
           <AgendamentoItem a={item} cliente={cliente(item.clienteId)} onToggle={() => alternarAgendamento(item.id)} />

@@ -9,13 +9,13 @@ import { colors } from '../../theme';
 
 const NOVA = '__nova__';
 
-// Libera um acesso: e-mail + senha provisória. O admin geral escolhe a empresa (ou cria uma);
-// o admin de uma empresa cadastra só na própria.
+// Libera um acesso: e-mail + senha provisória. Todo admin cria empresa nova (nova=1);
+// o admin geral escolhe a empresa do acesso e os demais cadastram só na própria.
 export default function NovoAcesso() {
   const { ehAdmin, ehAdminGeral, dono, empresa: minhaEmpresa } = useConta();
   const params = useLocalSearchParams<{ empresa?: string; nome?: string; nova?: string }>();
-  const soNova = ehAdminGeral && params.nova === '1';
-  const fixa = ehAdminGeral ? params.empresa || null : dono;
+  const soNova = params.nova === '1';
+  const fixa = soNova ? null : ehAdminGeral ? params.empresa || null : dono;
   const [empresas, setEmpresas] = useState<Empresa[] | null>(null);
   const [escolha, setEscolha] = useState<string>(NOVA);
   const [novaEmpresa, setNovaEmpresa] = useState('');
@@ -26,7 +26,7 @@ export default function NovoAcesso() {
   const [erro, setErro] = useState('');
   const [enviando, setEnviando] = useState(false);
 
-  const escolhendo = ehAdminGeral && !fixa;
+  const escolhendo = soNova || (ehAdminGeral && !fixa);
   useEffect(() => {
     if (escolhendo && !soNova) listarEmpresas().then(setEmpresas).catch((e) => setErro(mensagemErro(e)));
   }, [escolhendo, soNova]);

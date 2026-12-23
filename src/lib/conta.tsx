@@ -16,7 +16,7 @@ interface ContaCtx {
   dono: string | null;
   /** administrador da empresa (campo admin de assistencia_usuarios) */
   ehAdmin: boolean;
-  /** administrador geral: cadastra acessos e empresas */
+  /** administrador geral: vê todas as empresas e libera acesso em qualquer uma */
   ehAdminGeral: boolean;
   /** ainda usa a senha provisória */
   trocarSenha: boolean;
@@ -138,10 +138,17 @@ export async function listarMembros(empresa: string): Promise<Membro[]> {
   return (data as Record<string, unknown>[]).map(membroApp);
 }
 
-/** Empresas cadastradas (somente administrador geral). */
+const AVISO_EMPRESAS =
+  'Para todos os administradores criarem empresas, rode no Supabase o script supabase/migrations/20261224_admins_criam_empresas.sql (SQL Editor).';
+
+/** A base ainda está com a regra antiga (só o administrador geral). */
+const regraAntiga = (e: { message?: string } | null) => /administrador geral pode (ver|criar)/i.test(e?.message ?? '');
+
+/** Empresas: todas para o administrador geral; a própria e as que criou para os demais administradores. */
 export async function listarEmpresas(): Promise<Empresa[]> {
   const { data, error } = await supabase.rpc('assistencia_empresas');
   if (funcaoInexistente(error)) throw new Error(AVISO_SCRIPT);
+  if (regraAntiga(error)) throw new Error(AVISO_EMPRESAS);
   if (error) throw error;
   return ((data ?? []) as Record<string, unknown>[]).map((r) => ({
     id: r.owner_id as string,
@@ -153,7 +160,7 @@ export async function listarEmpresas(): Promise<Empresa[]> {
 
 /**
  * Cadastra um acesso com senha provisória. empresa = owner_id da empresa; sem empresa
- * (somente admin geral) cria uma nova empresa com o nome informado, e a pessoa vira dona e admin.
+ * cria uma nova empresa com o nome informado, e a pessoa vira dona e admin.
  * Se o e-mail já tinha login, só libera o acesso (a senha dele não muda).
  */
 export async function cadastrarUsuario(m: {
@@ -168,6 +175,7 @@ export async function cadastrarUsuario(m: {
     p_nova_empresa: m.novaEmpresa?.trim() || null,
   });
   if (funcaoInexistente(error)) throw new Error(AVISO_SCRIPT);
+  if (regraAntiga(error)) throw new Error(AVISO_EMPRESAS);
   if (error) throw error;
   const d = data as { ja_tinha_conta: boolean; empresa: string };
   return { jaTinhaConta: !!d.ja_tinha_conta, empresa: d.empresa };

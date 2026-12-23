@@ -8,7 +8,7 @@ import { AlertaWebHost } from '../components/AlertaWeb';
 import Login from '../components/Login';
 import { MenuLateral } from '../components/MenuLateral';
 import { useDesktop } from '../lib/desktop';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { EstadoConta } from '../components/EstadoConta';
 import { TrocarSenha } from '../components/TrocarSenha';
 import { TravaBiometria } from '../components/TravaBiometria';
@@ -93,6 +93,7 @@ function Carregamento() {
   const { carregado, erroCarga, recarregar } = useDados();
   const { sair } = useAuth();
   const desktop = useDesktop();
+  const insets = useSafeAreaInsets();
   if (!carregado) {
     return (
       <Centro>
@@ -128,7 +129,8 @@ function Carregamento() {
             // desktop: formulários e detalhes centralizados, sem esticar na tela inteira
             contentStyle: desktop
               ? { backgroundColor: colors.bg, width: '100%', maxWidth: 1000, alignSelf: 'center' }
-              : { backgroundColor: colors.bg },
+              : // deitado: o conteúdo não fica sob o recorte da câmera (o cabeçalho já se ajusta sozinho)
+                { backgroundColor: colors.bg, paddingLeft: insets.left, paddingRight: insets.right },
             headerShadowVisible: desktop,
             animation: desktop ? 'none' : undefined,
           }}
@@ -157,11 +159,11 @@ function Carregamento() {
           <Stack.Screen name="senha" options={{ title: 'Trocar senha', presentation: 'modal' }} />
         </Stack>
   );
-  if (!desktop) return pilha;
-  // Desktop: menu lateral fixo + conteúdo
+  // Desktop: menu lateral fixo + conteúdo. A estrutura é a mesma sem o menu: se mudasse, redimensionar
+  // a janela recriaria as telas e apagaria o que estava sendo digitado.
   return (
     <View style={{ flex: 1, flexDirection: 'row', backgroundColor: colors.bg }}>
-      <MenuLateral />
+      {desktop && <MenuLateral />}
       <View style={{ flex: 1 }}>{pilha}</View>
     </View>
   );

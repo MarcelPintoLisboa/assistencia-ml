@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import React, { useState } from 'react';
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { DIAS_SEMANA, fmtData, fmtDataHora, MESES_LONGOS, mesmoDia } from '../lib/format';
 import { colors, radius } from '../theme';
 import { Botao, s as ui, toque } from './ui';
@@ -63,9 +63,10 @@ export function CampoData({
         )}
       </Pressable>
 
-      <Modal visible={aberto} transparent animationType="fade" onRequestClose={() => setAberto(false)}>
+      <Modal visible={aberto} transparent supportedOrientations={['portrait', 'landscape']} animationType="fade" onRequestClose={() => setAberto(false)}>
         <Pressable style={st.fundo} onPress={() => setAberto(false)}>
           <Pressable style={st.caixa} onPress={() => {}}>
+            <ScrollView contentContainerStyle={{ padding: 18 }} bounces={false}>
             <View style={st.mesRow}>
               <Pressable hitSlop={12} onPress={() => setMes(new Date(mes.getFullYear(), mes.getMonth() - 1, 1))}>
                 <Ionicons name="chevron-back" size={22} color={colors.primary} />
@@ -139,6 +140,7 @@ export function CampoData({
                 style={{ flex: 1 }}
               />
             </View>
+            </ScrollView>
           </Pressable>
         </Pressable>
       </Modal>
@@ -154,7 +156,8 @@ const st = StyleSheet.create({
     borderRadius: radius.lg,
     borderWidth: 1,
     borderColor: colors.border,
-    padding: 18,
+    maxHeight: '100%',
+    overflow: 'hidden',
     maxWidth: 420,
     width: '100%',
     alignSelf: 'center',
@@ -163,7 +166,7 @@ const st = StyleSheet.create({
   mesTxt: { color: colors.text, fontSize: 16, fontWeight: '700' },
   grade: { flexDirection: 'row', flexWrap: 'wrap' },
   diaSemana: { width: `${100 / 7}%`, textAlign: 'center', color: colors.textMuted, fontSize: 12, marginBottom: 6 },
-  celula: { width: `${100 / 7}%`, aspectRatio: 1, alignItems: 'center', justifyContent: 'center' },
+  celula: { width: `${100 / 7}%`, aspectRatio: 1, maxHeight: 44, alignItems: 'center', justifyContent: 'center' },
   dia: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
   diaAtivo: { backgroundColor: colors.primary },
   diaHoje: { borderWidth: 1, borderColor: colors.primary },

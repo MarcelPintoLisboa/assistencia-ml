@@ -96,15 +96,13 @@ export default function Ajustes() {
               onPress={() => router.push('/usuarios')}
               borda
             />
-            {ehAdminGeral && (
-              <ItemMenu
-                icon="business"
-                titulo="Empresas e acessos"
-                desc="Criar nova empresa e liberar acessos (admin geral)"
-                onPress={() => router.push('/acessos')}
-                borda
-              />
-            )}
+            <ItemMenu
+              icon="business"
+              titulo="Empresas e acessos"
+              desc="Criar nova empresa e liberar acessos"
+              onPress={() => router.push('/acessos')}
+              borda
+            />
           </Card>
         </>
       )}

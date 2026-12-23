@@ -7,12 +7,14 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../lib/auth';
+import { useDeitado } from '../lib/desktop';
 import { mensagemErro } from '../lib/supabase';
 import { colors, radius } from '../theme';
 
 // Tela de entrada (aparece quando não há usuário logado)
 export default function Login() {
   const { entrar } = useAuth();
+  const deitado = useDeitado();
   const [email, setEmail] = useState('');
   const [senha, setSenha] = useState('');
   const [verSenha, setVerSenha] = useState(false);
@@ -37,9 +39,9 @@ export default function Login() {
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={s.scroll} keyboardShouldPersistTaps="handled">
-          <View style={s.marca}>
+          <View style={[s.marca, deitado && { height: 110, marginBottom: 12 }]}>
             <ArteGamer escurecer={false} />
-            <Image source={require('../../assets/logo.png')} style={s.logo} contentFit="cover" accessibilityLabel="Logo" />
+            <Image source={require('../../assets/logo.png')} style={[s.logo, deitado && { width: 90, height: 90, borderRadius: 45 }]} contentFit="cover" accessibilityLabel="Logo" />
           </View>
           <Text style={s.app}>Assistência ML</Text>
           <Text style={s.sub}>Ordens, clientes e vendas salvos na nuvem.</Text>

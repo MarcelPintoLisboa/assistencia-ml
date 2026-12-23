@@ -94,3 +94,16 @@ npx electron-builder --win nsis    # instalador em desktop/dist/
 ```
 
 Se o app fechar sozinho ao abrir pelo terminal do VS Code, remova a variável `ELECTRON_RUN_AS_NODE` antes (o VS Code a define). Para diagnosticar, abra com `ASSISTENCIA_DEBUG=C:\caminho\print.png`: o app grava um log e um print da tela.
+
+## Banco de dados: aplicar os scripts automaticamente
+
+O workflow **Atualizar banco de dados** aplica no Supabase os scripts de `supabase/migrations/` que ainda faltam, a cada push na `main` que mexe neles. O que já foi aplicado fica registrado na tabela `assistencia_migracoes`. Para mudar algo já aplicado, crie um script novo em vez de editar o antigo.
+
+Configuração (uma vez só):
+
+1. No Supabase, clique em **Connect** (no topo do projeto) e copie a URI de **Session pooler**. A conexão direta não funciona no GitHub.
+2. Troque `[YOUR-PASSWORD]` pela senha do banco (em **Database → Settings** dá para redefinir). Se a senha tiver símbolos como `@` ou `#`, use uma só com letras e números.
+3. No GitHub: **Settings → Secrets and variables → Actions → New repository secret**, nome `SUPABASE_DB_URL`, valor = a URI.
+4. Em **Actions → Atualizar banco de dados**, clique em **Run workflow**.
+
+Essa URI dá acesso total ao banco: guarde só no secret, nunca em um arquivo do projeto. Sem o secret, o workflow só mostra um aviso.

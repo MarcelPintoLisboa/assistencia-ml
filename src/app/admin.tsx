@@ -5,6 +5,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Barra, GraficoBarras } from '../components/GraficoBarras';
 import { Card, Chips, Titulo } from '../components/ui';
 import { DIAS_SEMANA, fmtMoeda, inicioDoDia, MESES, MESES_LONGOS, PAGAMENTO } from '../lib/format';
+import { useDuasColunas } from '../lib/desktop';
 import { useDados } from '../lib/store';
 import type { FormaPagamento } from '../lib/types';
 import { colors, radius } from '../theme';
@@ -212,8 +213,9 @@ function Indicadores() {
 }
 
 function Kpi({ icon, label, valor, sub, destaque }: { icon: keyof typeof Ionicons.glyphMap; label: string; valor: string; sub?: string; destaque?: boolean }) {
+  const tres = useDuasColunas();
   return (
-    <View style={[st.kpi, destaque && { borderColor: colors.primary + '80' }]}>
+    <View style={[st.kpi, tres && { width: '31%' }, destaque && { borderColor: colors.primary + '80' }]}>
       <Ionicons name={icon} size={18} color={colors.primary} />
       <Text style={st.kpiValor} numberOfLines={1} adjustsFontSizeToFit>{valor}</Text>
       <Text style={st.kpiLabel}>{label}</Text>

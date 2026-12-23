@@ -6,7 +6,9 @@
 2. Cole todo o arquivo `supabase/migrations/20261124_equipe_e_permissoes.sql` e clique em **Run**.
 3. A consulta final do script lista os usuários com a empresa (`owner_id`), o campo `admin` e `trocar_senha`. A tabela também aparece em **Table Editor → assistencia_usuarios**.
 
-O script pode ser rodado de novo sem problema. Quem já usava o app e tinha dados vira automaticamente dono e administrador da própria empresa.
+Depois rode também `supabase/migrations/20261224_admins_criam_empresas.sql`, que permite a todos os administradores criar empresas.
+
+O script pode ser rodado de novo sem problema (se rodar o primeiro de novo, rode o segundo em seguida). Quem já usava o app e tinha dados vira automaticamente dono e administrador da própria empresa.
 
 Antes de rodar o script, o app continua funcionando como antes (cada conta com os próprios dados), mas as telas de acesso mostram um aviso pedindo o script.
 
@@ -18,7 +20,7 @@ Antes de rodar o script, o app continua funcionando como antes (cada conta com o
   - nome, e-mail e uma **senha provisória** (o app sugere uma, que pode ser trocada);
   - a permissão: **Usuário** ou **Administrador**.
 - No primeiro acesso, a pessoa entra com a senha provisória e o app **obriga a criar uma senha própria** antes de continuar. Depois ela pode trocar a senha em **Menu → Conta → Trocar senha**.
-- O **administrador de uma empresa** vai em **Menu → Usuários da empresa** e adiciona ou remove usuários **somente da empresa dele**. Ele também pode tornar alguém administrador e desativar ou reativar acessos.
+- O **administrador de uma empresa** vai em **Menu → Usuários da empresa** e adiciona ou remove usuários **somente da empresa dele**. Em **Menu → Empresas e acessos** ele também cria empresas novas e vê a lista das que criou, sem acesso aos dados nem aos usuários delas. Ele também pode tornar alguém administrador e desativar ou reativar acessos.
 - O administrador geral abre qualquer empresa em **Empresas e acessos** e pode gerar uma **nova senha provisória** para quem esqueceu a senha.
 - Quem entra com um e-mail sem acesso liberado vê a tela "Sem acesso liberado".
 - Se o e-mail já tinha login em outro app da ML Softwares, o acesso é liberado e a pessoa entra com a senha que já usa.
@@ -49,7 +51,8 @@ O dono da empresa e o administrador geral não podem ser rebaixados nem removido
 | Indicadores, custo e margem | ✔ | ✔ | — |
 | Empresa (nome e logo), modelos de etiqueta | ✔ | ✔ | — |
 | Adicionar e remover usuários da própria empresa | ✔ | ✔ | — |
-| Criar empresas e liberar acesso em qualquer empresa | ✔ | — | — |
+| Criar empresas | ✔ | ✔ | — |
+| Ver todas as empresas e liberar acesso em qualquer uma | ✔ | — | — |
 | Gerar nova senha provisória | ✔ | — | — |
 
 No banco, o cadastro de acessos só acontece pela função `assistencia_criar_usuario`, que confere essas regras. O admin de uma empresa não consegue ver nem alterar usuários de outra empresa. As demais permissões da tabela acima são aplicadas pelo app.

@@ -48,9 +48,7 @@ export function MenuLateral() {
         { rotulo: 'Etiquetas', icone: 'pricetags-outline', href: '/etiquetas', ativoEm: ['/etiquetas', '/etiqueta'] },
         { rotulo: 'Empresa', icone: 'business-outline', href: '/loja', ativoEm: ['/loja'] },
         { rotulo: 'Usuários', icone: 'person-add-outline', href: '/usuarios', ativoEm: ['/usuarios'] },
-        ...(ehAdminGeral
-          ? [{ rotulo: 'Empresas e acessos', icone: 'key-outline' as IconName, href: '/acessos' as Href, ativoEm: ['/acessos'] }]
-          : []),
+        { rotulo: 'Empresas e acessos', icone: 'key-outline', href: '/acessos', ativoEm: ['/acessos'] },
       ]
     : [];
 

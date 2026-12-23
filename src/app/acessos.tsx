@@ -8,30 +8,30 @@ import { mensagemErro } from '../lib/supabase';
 import type { Empresa } from '../lib/types';
 import { colors, radius } from '../theme';
 
-// Somente administrador geral: todas as empresas e os acessos de cada uma.
+// Administradores: criar empresas e liberar acessos. O admin geral vê todas; os demais, a própria e as que criaram.
 export default function Acessos() {
-  const { ehAdminGeral, dono } = useConta();
+  const { ehAdmin, ehAdminGeral, dono } = useConta();
   const [lista, setLista] = useState<Empresa[] | null>(null);
   const [erro, setErro] = useState('');
   const [busca, setBusca] = useState('');
 
   const carregar = useCallback(() => {
-    if (!ehAdminGeral) return;
+    if (!ehAdmin) return;
     listarEmpresas()
       .then((l) => {
         setLista(l);
         setErro('');
       })
       .catch((e) => setErro(mensagemErro(e)));
-  }, [ehAdminGeral]);
+  }, [ehAdmin]);
 
   useFocusEffect(carregar);
 
-  if (!ehAdminGeral) {
+  if (!ehAdmin) {
     return (
       <View style={st.centro}>
         <Ionicons name="lock-closed" size={40} color={colors.textSec} />
-        <Text style={st.restrito}>Somente o administrador geral pode liberar acessos.</Text>
+        <Text style={st.restrito}>Somente administradores podem criar empresas e liberar acessos.</Text>
       </View>
     );
   }
@@ -45,10 +45,10 @@ export default function Acessos() {
     <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40 }}>
       <View style={{ gap: 10 }}>
         <Botao label="Nova empresa" icon="business" onPress={() => router.push({ pathname: '/usuarios/novo', params: { nova: '1' } })} />
-        <Botao label="Liberar acesso em uma empresa" variante="secundario" icon="person-add" onPress={() => router.push('/usuarios/novo')} />
+        <Botao label={ehAdminGeral ? 'Liberar acesso em uma empresa' : 'Liberar acesso na sua empresa'} variante="secundario" icon="person-add" onPress={() => router.push('/usuarios/novo')} />
       </View>
 
-      <Titulo>Empresas</Titulo>
+      <Titulo>{ehAdminGeral ? 'Empresas' : 'Sua empresa e as que você criou'}</Titulo>
       {!!lista && lista.length > 5 && <Busca value={busca} onChangeText={setBusca} placeholder="Buscar empresa ou e-mail" />}
       {!!erro && (
         <Card style={{ borderColor: colors.warning }}>
@@ -61,6 +61,8 @@ export default function Acessos() {
           {filtradas.map((e, k) => (
             <Pressable
               key={e.id}
+              // só o admin geral abre os usuários de outra empresa
+              disabled={!ehAdminGeral && e.id !== dono}
               onPress={() => router.push({ pathname: '/usuarios', params: { empresa: e.id, nome: e.nome || e.donoEmail } })}
               style={({ pressed }) => [st.linha, k > 0 && st.borda, pressed && { opacity: 0.7 }]}
             >
@@ -76,13 +78,13 @@ export default function Acessos() {
                   {e.donoEmail} · {e.usuarios} {e.usuarios === 1 ? 'usuário' : 'usuários'}
                 </Text>
               </View>
-              <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
+              {(ehAdminGeral || e.id === dono) && <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />}
             </Pressable>
           ))}
         </Card>
       )}
       <Text style={st.nota}>
-        Ao liberar um acesso você informa o e-mail e uma senha provisória e escolhe a empresa (ou cria uma nova). No
+        Ao criar uma empresa ou liberar um acesso, você informa o e-mail e uma senha provisória da pessoa. No
         primeiro acesso a pessoa cria a própria senha. Os administradores de cada empresa podem adicionar e remover
         usuários da empresa deles.
       </Text>

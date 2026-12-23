@@ -3,7 +3,7 @@ import { router, Stack } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Card, Chips, ChipsMulti, Rotulo, s as ui, Titulo } from '../../components/ui';
-import { useDesktop } from '../../lib/desktop';
+import { useDesktop, useDuasColunas } from '../../lib/desktop';
 import { fmtMoeda, inicioDoDia } from '../../lib/format';
 import { useDados } from '../../lib/store';
 import type { FichaEntrada, Produto } from '../../lib/types';
@@ -270,7 +270,7 @@ export default function IndicadoresProdutos() {
                 <Text style={st.pos}>{i + 1}</Text>
                 <Text style={{ color: colors.text, flex: 1 }} numberOfLines={1}>{x.nome}</Text>
                 <Text style={st.num}>{x.qtd} un.</Text>
-                <Text style={[st.num, { width: 100 }]}>{fmtMoeda(x.valor)}</Text>
+                <Text style={[st.num, { minWidth: 84 }]}>{fmtMoeda(x.valor)}</Text>
               </Pressable>
             ))}
           </Card>
@@ -318,8 +318,9 @@ export default function IndicadoresProdutos() {
 }
 
 function Kpi({ icon, label, valor, detalhe, pequeno, cor }: { icon: IconName; label: string; valor: string; detalhe?: string; pequeno?: boolean; cor?: string }) {
+  const duas = useDuasColunas();
   return (
-    <View style={st.kpi}>
+    <View style={[st.kpi, duas && { width: '23%' }]}>
       <View style={[st.kpiIcone, cor && { backgroundColor: cor + '22' }]}>
         <Ionicons name={icon} size={18} color={cor ?? colors.primary} />
       </View>

@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useState } from 'react';
-import { ActivityIndicator, Alert, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useAuth } from '../lib/auth';
 import { useConta } from '../lib/conta';
 import { fmtDataHora } from '../lib/format';
@@ -48,7 +48,7 @@ export function EstadoConta() {
   }
 
   return (
-    <View style={st.tela}>
+    <ScrollView style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={st.tela}>
       <View style={st.icone}>
         <Ionicons name={icone} size={40} color={colors.primary} />
       </View>
@@ -57,17 +57,17 @@ export function EstadoConta() {
       {ocupado ? (
         <ActivityIndicator color={colors.primary} style={{ marginTop: 24 }} />
       ) : (
-        <View style={{ alignSelf: 'stretch', gap: 10, marginTop: 24 }}>
+        <View style={{ width: '100%', maxWidth: 420, gap: 10, marginTop: 24 }}>
           <Botao label="Tentar de novo" icon="refresh" onPress={tentar} />
           <Botao label="Sair da conta" variante="secundario" icon="log-out-outline" onPress={sair} />
         </View>
       )}
-    </View>
+    </ScrollView>
   );
 }
 
 const st = StyleSheet.create({
-  tela: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, backgroundColor: colors.bg },
+  tela: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
   icone: {
     width: 84, height: 84, borderRadius: 42, alignItems: 'center', justifyContent: 'center',
     backgroundColor: colors.primary + '18', marginBottom: 16,

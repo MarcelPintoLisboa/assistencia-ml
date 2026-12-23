@@ -26,7 +26,7 @@ export default function StoryDoProduto() {
   const u = larguraReal / STORY.w;
   const alturaReal = STORY.h * u;
   // prévia reduzida para caber na tela
-  const escala = Math.min((Math.min(width, 520) - 32) / larguraReal, (height * 0.66) / alturaReal);
+  const escala = Math.min((Math.min(width, 520) - 32) / larguraReal, Math.max(300, height * 0.66) / alturaReal);
 
   const link = linkDoStory(p, loja);
   const avisar = (titulo: string, msg: string) => (web ? globalThis.alert?.(`${titulo}\n\n${msg}`) : Alert.alert(titulo, msg));
