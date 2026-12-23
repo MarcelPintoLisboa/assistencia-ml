@@ -1,6 +1,7 @@
 // Empresa aberta neste aparelho. Vai no cabeçalho x-empresa de cada consulta, e o banco confere se a
 // pessoa tem acesso a ela (função assistencia_dono). Cada aparelho pode estar em uma empresa diferente.
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { type Href, router } from 'expo-router';
 
 let ativa: string | null = null;
 export const empresaAtiva = () => ativa;
@@ -46,17 +47,34 @@ export async function esperarPendencias() {
   while (emAndamento.size) await Promise.allSettled([...emAndamento]);
 }
 
-// Aviso (notificação) de outra empresa: abre a empresa dele antes da tela. Se o app ainda está
-// abrindo, a empresa fica anotada para a primeira carga.
+// Tela que abre quando os dados da empresa terminam de carregar (ver Carregamento em app/_layout.tsx).
+// Navegar antes disso não é confiável: as telas são desmontadas durante a troca.
+let destino: Href | null = null;
+export function definirDestino(href: Href) {
+  destino = href;
+}
+export function consumirDestino() {
+  const d = destino;
+  destino = null;
+  return d;
+}
+
 let trocar: ((id: string) => Promise<void>) | null = null;
 let pedida: string | null = null;
 export function registrarTroca(fn: ((id: string) => Promise<void>) | null) {
   trocar = fn;
 }
-export async function abrirEmpresaDoAviso(id: string | undefined) {
-  if (!id) return;
-  if (trocar) await trocar(id);
-  else pedida = id;
+/** Toque em um aviso (notificação): abre a empresa dele, se for outra, e depois a tela. */
+export function abrirAviso(empresa: string | undefined, href: Href) {
+  if (!trocar) {
+    // o app ainda está abrindo: fica anotado para a primeira carga
+    pedida = empresa || null;
+    destino = href;
+  } else if (!empresa || empresa === ativa) router.push(href);
+  else {
+    destino = href;
+    trocar(empresa);
+  }
 }
 export function consumirEmpresaPedida() {
   const id = pedida;

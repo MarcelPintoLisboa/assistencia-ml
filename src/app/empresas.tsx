@@ -8,7 +8,7 @@ import { mensagemErro } from '../lib/supabase';
 import type { Empresa } from '../lib/types';
 import { colors } from '../theme';
 
-/** Cadastro de empresas (só o administrador geral): criar, editar e excluir. O acesso das pessoas fica em /acessos. */
+/** Cadastro de empresas (só o administrador geral): criar, editar e excluir. Tocar na empresa abre os usuários dela. */
 export default function Empresas() {
   const { ehAdminGeral, dono, recarregarConta } = useConta();
   const rolagem = useRef<ComponentRef<typeof ScrollView>>(null);
@@ -144,7 +144,12 @@ export default function Empresas() {
             {filtradas.map((e, k) => (
               <View key={e.id} style={[st.linha, k > 0 && st.borda]}>
                 <Ionicons name="business" size={20} color={colors.primary} />
-                <View style={{ flex: 1 }}>
+                <Pressable
+                  onPress={() => router.push({ pathname: '/usuarios', params: { empresa: e.id, nome: e.nome || e.donoEmail } })}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Usuários de ${e.nome}`}
+                  style={({ pressed }) => [{ flex: 1 }, pressed && { opacity: 0.7 }]}
+                >
                   <Text style={{ color: colors.text, fontWeight: '700' }} numberOfLines={1}>
                     {e.nome || 'Empresa sem nome'}
                     {e.id === dono ? ' (aberta)' : ''}
@@ -152,7 +157,7 @@ export default function Empresas() {
                   <Text style={{ color: colors.textSec, fontSize: 12 }} numberOfLines={1}>
                     {e.usuarios ? `${e.donoEmail ? `${e.donoEmail} · ` : ''}${e.usuarios} ${e.usuarios === 1 ? 'usuário' : 'usuários'}` : 'Nenhum acesso liberado'}
                   </Text>
-                </View>
+                </Pressable>
                 <Pressable onPress={() => editar(e)} hitSlop={8} style={st.acao} accessibilityRole="button" accessibilityLabel={`Editar ${e.nome}`}>
                   <Ionicons name="create-outline" size={20} color={colors.primary} />
                 </Pressable>
@@ -165,7 +170,7 @@ export default function Empresas() {
             ))}
           </Card>
         )}
-        <Botao label="Liberar acessos" variante="secundario" icon="key-outline" onPress={() => router.push('/acessos')} style={{ marginTop: 16 }} />
+        <Text style={st.nota}>Toque em uma empresa para ver e cadastrar os usuários dela.</Text>
       </ScrollView>
     </KeyboardAvoidingView>
   );
@@ -177,4 +182,5 @@ const st = StyleSheet.create({
   linha: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 },
   borda: { borderTopWidth: 1, borderTopColor: colors.border },
   acao: { padding: 4 },
+  nota: { color: colors.textMuted, fontSize: 12, marginTop: 12, lineHeight: 18 },
 });

@@ -102,8 +102,8 @@ export default function Ajustes() {
             <ItemMenu icon="storefront-outline" titulo="Minha empresa: nome e logo" desc="Vale para documentos, relatórios e etiquetas" onPress={() => router.push('/loja')} />
             <ItemMenu
               icon="person-add-outline"
-              titulo="Usuários da empresa"
-              desc={equipeDisponivel ? 'Adicionar e remover usuários da sua empresa' : 'Requer o script de equipe no Supabase'}
+              titulo="Usuários"
+              desc={equipeDisponivel ? ehAdminGeral ? 'Cadastrar usuários em qualquer empresa' : 'Cadastrar usuários da sua empresa' : 'Requer o script de equipe no Supabase'}
               onPress={() => router.push('/usuarios')}
               borda
             />
@@ -111,18 +111,11 @@ export default function Ajustes() {
               <ItemMenu
                 icon="business-outline"
                 titulo="Empresas"
-                desc="Criar, editar e excluir empresas"
+                desc="Criar, editar, excluir e ver os usuários de cada uma"
                 onPress={() => router.push('/empresas')}
                 borda
               />
             )}
-            <ItemMenu
-              icon="key-outline"
-              titulo="Empresas e acessos"
-              desc="Liberar o acesso das pessoas em cada empresa"
-              onPress={() => router.push('/acessos')}
-              borda
-            />
           </Card>
         </>
       )}

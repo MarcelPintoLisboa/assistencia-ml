@@ -3,7 +3,7 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useR
 import { Alert } from 'react-native';
 import { useAuth } from './auth';
 import {
-  consumirEmpresaPedida, definirEmpresaAtiva, definirUsuario, empresaAtiva, esperarPendencias, lerEmpresaSalva, registrarTroca, salvarEmpresaEscolhida,
+  consumirDestino, consumirEmpresaPedida, definirDestino, definirEmpresaAtiva, definirUsuario, empresaAtiva, esperarPendencias, lerEmpresaSalva, registrarTroca, salvarEmpresaEscolhida,
 } from './empresaAtiva';
 import { supabase } from './supabase';
 import type { Empresa, EmpresaDaConta, Membro } from './types';
@@ -113,12 +113,16 @@ export function ContaProvider({ children }: { children: React.ReactNode }) {
     await esperarPendencias();
     definirEmpresaAtiva(id);
     salvarEmpresaEscolhida(userId, id);
+    const destino = consumirDestino() ?? '/';
     // sai das telas com registros da empresa anterior
     if (router.canDismiss()) router.dismissAll();
     router.replace('/');
     setEstado((s) => ({ ...s, pronta: false }));
+    definirDestino(destino);
     await recarregarConta();
-    if (empresaAtiva() !== id) Alert.alert('Empresa indisponível', 'Você não tem mais acesso a essa empresa.');
+    if (empresaAtiva() === id) return;
+    definirDestino('/');
+    Alert.alert('Empresa indisponível', 'Você não tem mais acesso a essa empresa.');
   }, [userId, donoAtual, recarregarConta]);
 
   useEffect(() => {

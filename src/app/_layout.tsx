@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import * as Notifications from 'expo-notifications';
-import { DarkTheme, router, Stack, ThemeProvider } from 'expo-router';
+import { DarkTheme, router, Stack, ThemeProvider, usePathname } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import React, { useEffect } from 'react';
 import { ActivityIndicator, Platform, Pressable, Text, View } from 'react-native';
@@ -15,7 +15,7 @@ import { TravaBiometria } from '../components/TravaBiometria';
 import { AuthProvider, useAuth } from '../lib/auth';
 import { ContaProvider, useConta } from '../lib/conta';
 import { prepararNotificacoes } from '../lib/notifications';
-import { abrirEmpresaDoAviso } from '../lib/empresaAtiva';
+import { abrirAviso, consumirDestino } from '../lib/empresaAtiva';
 import { DataProvider, useDados } from '../lib/store';
 import { tituloErro } from '../lib/supabase';
 import { colors } from '../theme';
@@ -37,11 +37,10 @@ export default function RootLayout() {
     prepararNotificacoes();
     if (Platform.OS === 'web') return;
     // Ao tocar num aviso, abre a tela correspondente.
-    const sub = Notifications.addNotificationResponseReceivedListener(async (resp) => {
+    const sub = Notifications.addNotificationResponseReceivedListener((resp) => {
       const data = resp.notification.request.content.data as Record<string, string> | undefined;
-      await abrirEmpresaDoAviso(data?.empresaId);
-      if (data?.ordemId) router.push({ pathname: '/ordem/[id]', params: { id: data.ordemId } });
-      else if (data?.agendamentoId) router.push({ pathname: '/agendamento/novo', params: { id: data.agendamentoId } });
+      if (data?.ordemId) abrirAviso(data.empresaId, { pathname: '/ordem/[id]', params: { id: data.ordemId } });
+      else if (data?.agendamentoId) abrirAviso(data.empresaId, { pathname: '/agendamento/novo', params: { id: data.agendamentoId } });
     });
     return () => sub.remove();
   }, []);
@@ -96,6 +95,18 @@ function Carregamento() {
   const { sair } = useAuth();
   const desktop = useDesktop();
   const insets = useSafeAreaInsets();
+  const caminho = usePathname();
+  const pronto = carregado && !erroCarga;
+
+  // depois de trocar de empresa (ou tocar em um aviso), vai para a tela pedida já com os dados novos
+  useEffect(() => {
+    if (!pronto) return;
+    const destino = consumirDestino();
+    if (destino === '/') {
+      if (caminho !== '/') router.replace('/');
+    } else if (destino) router.push(destino);
+  }, [pronto, caminho]);
+
   if (!carregado) {
     return (
       <Centro>
@@ -160,7 +171,6 @@ function Carregamento() {
           <Stack.Screen name="usuarios/editar" options={{ title: 'Usuário' }} />
           <Stack.Screen name="trocar-empresa" options={{ title: 'Trocar de empresa' }} />
           <Stack.Screen name="empresas" options={{ title: 'Empresas' }} />
-          <Stack.Screen name="acessos" options={{ title: 'Empresas e acessos' }} />
           <Stack.Screen name="senha" options={{ title: 'Trocar senha', presentation: 'modal' }} />
         </Stack>
   );

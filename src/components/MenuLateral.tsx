@@ -49,7 +49,6 @@ export function MenuLateral() {
         { rotulo: 'Minha empresa', icone: 'storefront-outline', href: '/loja', ativoEm: ['/loja'] },
         { rotulo: 'Usuários', icone: 'person-add-outline', href: '/usuarios', ativoEm: ['/usuarios'] },
         ...(ehAdminGeral ? [{ rotulo: 'Empresas', icone: 'business-outline', href: '/empresas', ativoEm: ['/empresas'] } satisfies Item] : []),
-        { rotulo: 'Empresas e acessos', icone: 'key-outline', href: '/acessos', ativoEm: ['/acessos'] },
       ]
     : [];
 
@@ -113,6 +112,12 @@ export function MenuLateral() {
           <ItemMenu key={i.rotulo} item={i} ativo={ativo(i)} />
         ))}
         <Text style={st.secao}>Sistema</Text>
+        {empresas.length > 1 && (
+          <ItemMenu
+            item={{ rotulo: 'Trocar de empresa', icone: 'swap-horizontal', href: '/trocar-empresa', ativoEm: ['/trocar-empresa'] }}
+            ativo={caminho.startsWith('/trocar-empresa')}
+          />
+        )}
         <ItemMenu item={{ rotulo: 'Configurações', icone: 'settings-outline', href: '/ajustes', ativoEm: ['/ajustes', '/senha'] }} ativo={caminho.startsWith('/ajustes')} />
         <Text style={st.atalhos}>
           Atalhos: F2 nova OS · F3 nova venda · F4 novo cliente · F6 agendar
