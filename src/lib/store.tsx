@@ -4,6 +4,7 @@ import { Alert } from 'react-native';
 import { useAuth } from './auth';
 import { useConta } from './conta';
 import { acompanhar } from './empresaAtiva';
+import type { ArquivoProdutos } from './arquivoProdutos';
 import { itensSemEstoque } from './estoque';
 import {
   carregarDaNuvem, definirDono, enviarDiferencas, enviarTudo, removerModeloDaNuvem, salvarLojaNaNuvem, salvarModeloNaNuvem,
@@ -84,6 +85,10 @@ interface Ctx extends AppData {
   // Vendas / estoque
   salvarProduto: (p: Omit<Produto, 'id' | 'criadoEm'> & { id?: string }) => Promise<Produto>;
   removerProduto: (id: string) => Promise<void>;
+  /** Exclui vários de uma vez (somente admin). Rejeita se não gravar. */
+  removerProdutos: (ids: string[]) => Promise<void>;
+  /** Adiciona os produtos de um arquivo, com os tipos que faltarem. Rejeita se não gravar. */
+  importarProdutos: (a: Pick<ArquivoProdutos, 'tipos' | 'produtos'>) => Promise<void>;
   registrarVenda: (v: Omit<Venda, 'id' | 'numero' | 'status'>) => Promise<Venda>;
   cancelarVenda: (id: string) => Promise<void>;
   // Etiquetas
@@ -256,6 +261,17 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     enfileirar(() => enviarDiferencas(antes, novo));
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Como gravar(), mas só termina quando a base confirma. Se falhar, recarrega o que ficou gravado e rejeita.
+  const gravarEConfirmar = async (fn: (d: AppData) => AppData) => {
+    const antes = ref.current;
+    const novo = fn(antes);
+    ref.current = novo;
+    setDados(novo);
+    const envio = fila.current.then(() => enviarDiferencas(antes, novo));
+    fila.current = acompanhar(envio.catch(() => recarregar()));
+    await envio;
+  };
+
   const nomeCliente = (id: string) => ref.current.clientes.find((c) => c.id === id)?.nome ?? 'cliente';
 
   const salvarCliente: Ctx['salvarCliente'] = async (c) => {
@@ -406,6 +422,35 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     }));
   };
 
+  const removerProdutos = async (ids: string[]) => {
+    if (!ehAdmin) throw new Error(tr('Somente o administrador pode excluir produtos.'));
+    const agora = new Date().toISOString();
+    const alvo = new Set(ids);
+    await gravarEConfirmar((d) => ({
+      ...d,
+      produtos: d.produtos.map((p) => (alvo.has(p.id) ? { ...p, excluido: true, excluidoEm: agora, ativo: false } : p)),
+    }));
+  };
+
+  const importarProdutos: Ctx['importarProdutos'] = async (a) => {
+    await gravarEConfirmar((d) => {
+      // tipo com o mesmo nome é aproveitado; o que não existir é cadastrado
+      const tiposFinais = [...d.tipos];
+      const tipoAqui = (id: string) => {
+        const t = a.tipos.find((x) => x.id === id);
+        const igual = t ? tiposFinais.find((x) => nomeComparavel(x.nome) === nomeComparavel(t.nome)) : tiposFinais.find((x) => x.id === id);
+        if (igual) return igual.id;
+        if (!t || !tiposDisponiveis) return tiposFinais[0]?.id ?? 'acessorio';
+        const novo = { ...t, id: tiposFinais.some((x) => x.id === id) ? uid() : id };
+        tiposFinais.push(novo);
+        return novo.id;
+      };
+      const agora = new Date().toISOString();
+      const novos: Produto[] = a.produtos.map((p) => ({ ...p, id: uid(), criadoEm: agora, categoria: tipoAqui(p.categoria) }));
+      return { ...d, tipos: tiposFinais.length > d.tipos.length ? ordenarTipos(tiposFinais) : d.tipos, produtos: [...novos, ...d.produtos] };
+    });
+  };
+
   const registrarVenda: Ctx['registrarVenda'] = async (v) => {
     // nunca vende sem estoque
     const faltam = itensSemEstoque(v.itens, ref.current.produtos);
@@ -460,6 +505,8 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       removerTipo,
       salvarProduto,
       removerProduto,
+      removerProdutos,
+      importarProdutos,
       registrarVenda,
       cancelarVenda,
       modelos,

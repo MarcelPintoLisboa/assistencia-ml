@@ -163,6 +163,19 @@ ipcMain.handle('salvar-pdf', async (_e, html, titulo, tamanho) => {
   }
 });
 
+// Exportação de produtos: a pessoa escolhe onde salvar
+ipcMain.handle('salvar-json', async (_e, nome, texto) => {
+  const arquivo = String(nome || 'produtos').replace(/[\\/:*?"<>|]+/g, '-').replace(/\.json$/i, '');
+  const { canceled, filePath } = await dialog.showSaveDialog(janela, {
+    title: 'Exportar produtos',
+    defaultPath: path.join(app.getPath('documents'), `${arquivo}.json`),
+    filters: [{ name: 'JSON', extensions: ['json'] }],
+  });
+  if (canceled || !filePath) return false;
+  fs.writeFileSync(filePath, String(texto), 'utf8');
+  return true;
+});
+
 app.on('second-instance', () => {
   if (!janela) return;
   if (janela.isMinimized()) janela.restore();

@@ -115,9 +115,6 @@ export default function Ajustes() {
             <ItemMenu icon="cube-outline" titulo={tr('Produtos')} desc={tr('{0} cadastrados', produtos.filter((p) => !p.excluido).length)} onPress={() => router.push('/produtos')} />
             <ItemMenu icon="people-outline" titulo={tr('Clientes')} desc={tr('{0} cadastrados', clientes.length)} onPress={() => router.push('/clientes')} borda />
             <ItemMenu icon="pricetag-outline" titulo={tr('Tipos de produto')} desc={tr('{0} cadastrados', tipos.length)} onPress={() => router.push('/produtos/tipos')} borda />
-            {empresas.length > 1 && (
-              <ItemMenu icon="git-compare-outline" titulo={tr('Transferir produtos')} desc={tr('Copiar ou mover produtos entre as suas empresas')} onPress={() => router.push('/produtos/transferir')} borda />
-            )}
           </Card>
 
           {ehAdmin && (

@@ -75,7 +75,6 @@ export function MenuLateral() {
         { rotulo: tr('Produtos'), icone: 'cube-outline', href: '/produtos', ativoEm: ['/produtos'] },
         { rotulo: tr('Clientes'), icone: 'people-outline', href: '/clientes', ativoEm: ['/clientes', '/cliente'] },
         { rotulo: tr('Tipos de produto'), icone: 'pricetag-outline', href: '/produtos/tipos', ativoEm: ['/produtos/tipos'] },
-        ...(empresas.length > 1 ? [{ rotulo: tr('Transferir produtos'), icone: 'git-compare-outline', href: '/produtos/transferir', ativoEm: ['/produtos/transferir'] } satisfies Item] : []),
       ],
     },
   ];
