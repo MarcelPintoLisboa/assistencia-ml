@@ -3,8 +3,9 @@ import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { FlatList, Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Badge, Botao, Busca, CabecalhoTela, Vazio } from '../../components/ui';
-import { fmtDataHora, fmtMoeda, mesmoDia, PAGAMENTO } from '../../lib/format';
+import { VendaItem } from '../../components/Itens';
+import { Botao, Busca, CabecalhoTela, Vazio } from '../../components/ui';
+import { fmtMoeda, mesmoDia } from '../../lib/format';
 import { useDeitado, useDesktop, useGrade } from '../../lib/desktop';
 import { useDados } from '../../lib/store';
 import { colors, criarEstilos, radius } from '../../theme';
@@ -15,7 +16,7 @@ export default function Vendas() {
   const g = useGrade();
   const desktop = useDesktop();
   const deitado = useDeitado();
-  const { vendas, cliente, tipo, ehAdmin } = useDados();
+  const { vendas, cliente, ehAdmin } = useDados();
   const [busca, setBusca] = useState('');
 
   const lista = useMemo(() => {
@@ -57,31 +58,9 @@ export default function Vendas() {
         keyExtractor={(v) => v.id}
         contentContainerStyle={[{ paddingTop: deitado ? 0 : 16, paddingBottom: 100 }, g.conteudo]}
         renderItem={({ item: v }) => {
-          const cat = tipo(v.itens[0]?.categoria ?? 'acessorio');
           return (
             <View style={g.celula}>
-            <Pressable
-              onPress={() => router.push({ pathname: '/venda/[id]', params: { id: v.id } })}
-              style={({ pressed }) => [st.item, pressed && { opacity: 0.75 }, v.status === 'cancelada' && { opacity: 0.5 }]}
-            >
-              <View style={st.icone}>
-                <Ionicons name={cat.icone} size={20} color={colors.primary} />
-              </View>
-              <View style={{ flex: 1, gap: 2 }}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                  <Text style={st.num}>{tr('VENDA #')}{String(v.numero).padStart(4, '0')}</Text>
-                  {v.status === 'cancelada' && <Badge label={tr('Cancelada')} color={colors.critical} icon="close-circle-outline" />}
-                </View>
-                <Text style={st.titulo} numberOfLines={desktop ? 1 : 2}>
-                  {v.itens.map((i) => (i.qtd > 1 ? `${i.qtd}× ${i.nome}` : i.nome)).join(', ')}
-                </Text>
-                <Text style={st.sub}>
-                  {cliente(v.clienteId)?.nome ?? tr('Consumidor')} · {tr(PAGAMENTO[v.pagamento])} · {fmtDataHora(v.data)}
-                </Text>
-                {!desktop && <Text style={st.total}>{fmtMoeda(v.total)}</Text>}
-              </View>
-              {desktop && <Text style={st.total}>{fmtMoeda(v.total)}</Text>}
-            </Pressable>
+              <VendaItem v={v} cliente={cliente(v.clienteId)} />
             </View>
           );
         }}
@@ -132,20 +111,4 @@ const st = criarEstilos(() => ({
     backgroundColor: colors.primary + '12',
     marginBottom: 10,
   },
-  item: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    padding: 14,
-    marginBottom: 10,
-    backgroundColor: colors.card,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  icone: { width: 40, height: 40, borderRadius: 12, backgroundColor: colors.primary + '18', alignItems: 'center', justifyContent: 'center' },
-  num: { color: colors.primary, fontSize: 11, fontWeight: '800', letterSpacing: 0.8 },
-  titulo: { color: colors.text, fontWeight: '700', fontSize: 14 },
-  sub: { color: colors.textSec, fontSize: 12 },
-  total: { color: colors.text, fontWeight: '800', fontSize: 15 },
 }));

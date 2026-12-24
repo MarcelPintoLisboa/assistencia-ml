@@ -121,12 +121,15 @@ const lojaDb = (l: DadosLoja): Linha => ({
   nome: l.nome ?? '', slogan: l.slogan ?? '', endereco: l.endereco ?? '', telefone: l.telefone ?? '', email: l.email ?? '',
   instagram: l.instagram ?? '', documento: l.documento ?? '', logo: l.logo ?? null, marca_dagua: !!l.marcaDagua,
   obs_orcamento: l.obsOrcamento ?? '', termo_venda: l.termoVenda ?? '',
+  // só envia quando existe (coluna criada pelo script 20261226_ordens_opcionais.sql)
+  ...(l.usaOrdens !== undefined ? { usa_ordens: l.usaOrdens } : {}),
 });
 const lojaApp = (r: Linha): Partial<DadosLoja> => ({
   nome: r.nome as string, slogan: r.slogan as string, endereco: r.endereco as string, telefone: r.telefone as string,
   email: r.email as string, instagram: r.instagram as string, documento: r.documento as string,
   logo: (r.logo as string) ?? null, marcaDagua: r.marca_dagua as boolean, obsOrcamento: r.obs_orcamento as string,
   termoVenda: r.termo_venda as string,
+  usaOrdens: r.usa_ordens === undefined ? undefined : !!r.usa_ordens,
 });
 
 // Coleções do AppData e suas tabelas, na ordem certa para inserir (clientes antes das ordens etc.)
@@ -162,20 +165,26 @@ const colunaAusente = (e: { code?: string; message?: string }) => {
   return m && COLUNAS_NOVAS.includes(m[1]) ? m[1] : null;
 };
 
-async function enviar(tabela: string, linhas: Linha[]) {
+/** empresa: grava em outra empresa que não a aberta (o banco confere o acesso). */
+async function enviar(tabela: string, linhas: Linha[], empresa?: string) {
+  const dono = empresa ?? donoAtual;
+  const gravar = (l: Linha[]) => {
+    const q = supabase.from(tabela).upsert(l);
+    return empresa ? q.setHeader('x-empresa', empresa) : q;
+  };
   const ausentes = colunasAusentes.get(tabela) ?? new Set<string>();
   colunasAusentes.set(tabela, ausentes);
   for (const parte of pedacos(linhas, 300)) {
     const montar = () =>
       parte.map((l) => {
         const linha = Object.fromEntries(Object.entries(l).filter(([k]) => !ausentes.has(k)));
-        return donoAtual ? { ...linha, owner_id: donoAtual } : linha;
+        return dono ? { ...linha, owner_id: dono } : linha;
       });
-    let { error } = await supabase.from(tabela).upsert(montar());
+    let { error } = await gravar(montar());
     for (let col = error && colunaAusente(error); col && !ausentes.has(col); col = error && colunaAusente(error)) {
       console.warn(`[nuvem] ${tabela} sem a coluna "${col}" — rode supabase/migrations/20261128_fichas.sql`);
       ausentes.add(col);
-      ({ error } = await supabase.from(tabela).upsert(montar()));
+      ({ error } = await gravar(montar()));
     }
     if (error) throw error;
   }
@@ -207,7 +216,7 @@ async function carregarTipos(): Promise<{ tipos: TipoProduto[]; disponivel: bool
 }
 
 export async function carregarDaNuvem(): Promise<{
-  dados: AppData; tiposDisponiveis: boolean; modelos: ModeloEtiqueta[]; loja: Partial<DadosLoja> | null;
+  dados: AppData; tiposDisponiveis: boolean; modelos: ModeloEtiqueta[]; loja: Partial<DadosLoja> | null; usaOrdens: boolean | undefined;
 }> {
   const [clientes, ordens, agendamentos, tipos, produtos, vendas, modelos, loja] = await Promise.all([
     lerTabela('assistencia_clientes', 'criado_em'),
@@ -220,6 +229,9 @@ export async function carregarDaNuvem(): Promise<{
     supabase.from('assistencia_loja').select('*').maybeSingle(),
   ]);
   if (loja.error) throw loja.error;
+  const lojaLida = loja.data ? lojaApp(loja.data as Linha) : null;
+  // empresa sem registro na loja: desligado, a não ser que a coluna ainda não exista
+  const usaOrdens = lojaLida ? lojaLida.usaOrdens : (await supabase.from('assistencia_loja').select('usa_ordens').limit(1)).error?.code === '42703' ? undefined : false;
   const os = ordens.map(ordemApp);
   const vs = vendas.map(vendaApp);
   return {
@@ -235,8 +247,59 @@ export async function carregarDaNuvem(): Promise<{
     },
     tiposDisponiveis: tipos.disponivel,
     modelos: modelos.map(modeloApp),
-    loja: loja.data ? lojaApp(loja.data as Linha) : null,
+    loja: lojaLida,
+    usaOrdens,
   };
+}
+
+// ---------- produtos de outra empresa (ver transferencia.ts) ----------
+// O filtro por owner_id garante que nunca venha a empresa errada, mesmo que o cabeçalho seja ignorado.
+const RESUMO = 'id, nome, categoria, marca, sku, preco, estoque, usado';
+export async function listarProdutosDaEmpresa(empresa: string) {
+  const todos: Linha[] = [];
+  for (let de = 0; ; de += 1000) {
+    const { data, error } = await supabase.from('assistencia_produtos').select(RESUMO)
+      .eq('owner_id', empresa).eq('excluido', false).order('id').range(de, de + 999).setHeader('x-empresa', empresa);
+    if (error) throw error;
+    todos.push(...(data as Linha[]));
+    if (data.length < 1000) break;
+  }
+  return todos.map(produtoApp);
+}
+export async function lerProdutosDaEmpresa(empresa: string, ids: string[]) {
+  const { data, error } = await supabase.from('assistencia_produtos').select('*')
+    .eq('owner_id', empresa).eq('excluido', false).in('id', ids).setHeader('x-empresa', empresa);
+  if (error) throw error;
+  return (data as Linha[]).map(produtoApp);
+}
+/** Empresa que nunca foi aberta ainda não tem tipos: cadastra os padrão, como na primeira carga. */
+export async function tiposDaEmpresa(empresa: string): Promise<TipoProduto[]> {
+  const { data, error } = await supabase.from('assistencia_tipos').select('*').eq('owner_id', empresa).setHeader('x-empresa', empresa);
+  if (error) throw error;
+  if (data.length) return (data as Linha[]).map(tipoApp);
+  await enviar('assistencia_tipos', TIPOS_PADRAO.map(tipoDb), empresa);
+  return [...TIPOS_PADRAO];
+}
+export async function cadastrarNaEmpresa(empresa: string, tipos: TipoProduto[], produtos: Produto[]) {
+  if (tipos.length) await enviar('assistencia_tipos', tipos.map(tipoDb), empresa);
+  await enviar('assistencia_produtos', produtos.map(produtoDb), empresa);
+}
+/** Exclusão lógica, como em removerProduto. */
+export async function excluirProdutosDaEmpresa(empresa: string, ids: string[]) {
+  const { error } = await supabase.from('assistencia_produtos').update({ excluido: true, excluido_em: new Date().toISOString(), ativo: false })
+    .eq('owner_id', empresa).in('id', ids).setHeader('x-empresa', empresa);
+  if (error) throw error;
+}
+
+/** Outra empresa usa ordens de serviço? (Só na tela Empresas; na empresa aberta vem com os dados da loja.) */
+export async function lerUsaOrdens(empresa: string) {
+  const { data, error } = await supabase.from('assistencia_loja').select('usa_ordens').eq('owner_id', empresa).maybeSingle().setHeader('x-empresa', empresa);
+  if (error) throw error;
+  return !!data?.usa_ordens;
+}
+export async function definirUsaOrdens(empresa: string, usa: boolean) {
+  const { error } = await supabase.from('assistencia_loja').upsert({ owner_id: empresa, usa_ordens: usa }, { onConflict: 'owner_id' }).setHeader('x-empresa', empresa);
+  if (error) throw error;
 }
 
 // ---------- envio das diferenças ----------

@@ -16,7 +16,8 @@ export default function Agenda() {
   const desktop = useDesktop();
   const deitado = useDeitado();
   const m = desktop ? 28 : 16;
-  const { agendamentos, ordens, cliente, alternarAgendamento } = useDados();
+  const { agendamentos, ordens: todasOrdens, cliente, alternarAgendamento, usaOrdens } = useDados();
+  const ordens = usaOrdens ? todasOrdens : [];
   const [dia, setDia] = useState(inicioDoDia(new Date()));
   const [semanaBase, setSemanaBase] = useState(() => {
     const d = inicioDoDia(new Date());

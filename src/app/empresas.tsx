@@ -3,8 +3,11 @@ import { router, useFocusEffect } from 'expo-router';
 import { type ComponentRef, useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { useObrigatorios } from '../components/Obrigatorios';
+import { OpcaoOrdens } from '../components/OpcaoOrdens';
 import { Botao, Busca, Campo, Card, Titulo } from '../components/ui';
 import { excluirEmpresa, listarEmpresas, salvarEmpresa, useConta } from '../lib/conta';
+import { definirUsaOrdens, lerUsaOrdens } from '../lib/nuvem';
+import { useDados } from '../lib/store';
 import { mensagemErro } from '../lib/supabase';
 import type { Empresa } from '../lib/types';
 import { colors, criarEstilos } from '../theme';
@@ -33,6 +36,11 @@ export default function Empresas() {
 
   useFocusEffect(carregar);
 
+  // empresa nova começa sem ordem de serviço; quem cria (ou edita) decide
+  const disponivel = useDados().loja.usaOrdens !== undefined;
+  const [ordens, setOrdens] = useState<{ antes?: boolean; agora?: boolean }>({ antes: false, agora: false });
+  const pedido = useRef(0);
+
   const obrigatorios = useObrigatorios({ nome: !nome.trim() && { nome: tr('Nome da empresa'), msg: tr('Informe o nome da empresa.') } });
 
   if (!ehAdminGeral) {
@@ -45,8 +53,10 @@ export default function Empresas() {
   }
 
   const limpar = () => {
+    pedido.current++;
     setEditando(null);
     setNome('');
+    setOrdens({ antes: false, agora: false });
   };
 
   const editar = (e: Empresa) => {
@@ -55,6 +65,14 @@ export default function Empresas() {
     obrigatorios.recomecar();
     setEditando(e.id);
     setNome(e.nome);
+    if (disponivel) {
+      const vez = ++pedido.current;
+      setOrdens({}); // desabilitado até chegar o valor atual
+      lerUsaOrdens(e.id).then(
+        (v) => vez === pedido.current && setOrdens({ antes: v, agora: v }),
+        (err) => vez === pedido.current && Alert.alert(tr('Não foi possível carregar'), mensagemErro(err)),
+      );
+    }
     rolagem.current?.scrollTo({ y: 0, animated: true });
   };
 
@@ -69,6 +87,14 @@ export default function Empresas() {
     try {
       const id = await salvarEmpresa(editando, limpo);
       const nova = !editando;
+      if (disponivel && ordens.agora !== undefined && ordens.agora !== ordens.antes) {
+        // a empresa já está gravada: se isto falhar, o próximo "Salvar" altera a mesma, sem criar outra
+        setEditando(id);
+        await definirUsaOrdens(id, ordens.agora).catch((e) => {
+          carregar();
+          throw e;
+        });
+      }
       limpar();
       obrigatorios.recomecar();
       carregar();
@@ -131,6 +157,9 @@ export default function Empresas() {
             returnKeyType="done"
             onSubmitEditing={salvar}
           />
+          <View style={{ marginBottom: 16 }}>
+            <OpcaoOrdens valor={ordens.agora} disponivel={disponivel} onChange={(v) => setOrdens((o) => ({ ...o, agora: v }))} />
+          </View>
           <Botao
             label={salvando ? tr('Salvando…') : editando ? tr('Salvar alteração') : tr('Criar empresa')}
             icon={editando ? 'checkmark' : 'add'}

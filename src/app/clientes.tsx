@@ -9,7 +9,7 @@ import { colors, criarEstilos, radius } from '../theme';
 import { tr } from '../lib/idioma';
 
 export default function Clientes() {
-  const { clientes, ordens } = useDados();
+  const { clientes, ordens, vendas, usaOrdens } = useDados();
   const g = useGrade();
   const deitado = useDeitado();
   const [busca, setBusca] = useState('');
@@ -38,7 +38,8 @@ export default function Clientes() {
         keyExtractor={(c) => c.id}
         contentContainerStyle={[{ paddingBottom: 100 }, g.conteudo]}
         renderItem={({ item }) => {
-          const os = ordens.filter((o) => o.clienteId === item.id);
+          const os = usaOrdens ? ordens.filter((o) => o.clienteId === item.id) : [];
+          const compras = vendas.filter((v) => v.clienteId === item.id && v.status === 'concluida').length;
           const abertas = os.filter((o) => !['entregue', 'cancelado'].includes(o.status)).length;
           return (
             <View style={g.celula}>
@@ -56,7 +57,8 @@ export default function Clientes() {
                 <Text style={st.sub}>{item.telefone || item.email || tr('Sem contato')}</Text>
               </View>
               <View style={{ alignItems: 'flex-end' }}>
-                <Text style={st.n}>{os.length}{tr(' OS')}</Text>
+                <Text style={st.n}>{compras === 1 ? tr('1 compra') : tr('{0} compras', compras)}</Text>
+                {usaOrdens && <Text style={st.n}>{os.length}{tr(' OS')}</Text>}
                 {abertas > 0 && <Text style={{ color: colors.primary, fontSize: 11 }}>{abertas}{tr(' aberta(s)')}</Text>}
               </View>
               <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />

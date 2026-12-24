@@ -36,7 +36,7 @@ export function MenuLateral() {
   const criando = caminho === '/ordem/nova' || caminho === '/venda/nova';
   const { sair } = useAuth();
   const { ehAdmin, ehAdminGeral, email, empresas } = useConta();
-  const { loja, agendamentos, ordens } = useDados();
+  const { loja, agendamentos, ordens, usaOrdens } = useDados();
 
   const hoje = new Date().toDateString();
   const agendaHoje = agendamentos.filter((a) => !a.concluido && new Date(a.data).toDateString() === hoje).length;
@@ -52,6 +52,14 @@ export function MenuLateral() {
   ];
   const grupos: Grupo[] = [
     {
+      rotulo: tr('Vendas'), icone: 'cart-outline',
+      itens: [
+        { rotulo: tr('Vendas realizadas'), icone: 'receipt-outline', href: '/vendas', ativoEm: ['/vendas', '/venda'] },
+        ...(ehAdmin ? [{ rotulo: tr('Indicadores de vendas'), icone: 'stats-chart-outline', href: '/admin', ativoEm: ['/admin'] } satisfies Item] : []),
+        { rotulo: tr('Indicadores de produtos'), icone: 'bar-chart-outline', href: '/produtos/indicadores', ativoEm: ['/produtos/indicadores'] },
+      ],
+    },
+    ...(usaOrdens ? [{
       rotulo: tr('Ordens de serviço'), icone: 'construct-outline', badge: prontas,
       itens: [
         ordensCom(tr('Em aberto'), 'folder-open-outline', 'abertas'),
@@ -60,21 +68,14 @@ export function MenuLateral() {
         ordensCom(tr('Todas as ordens'), 'list-outline', 'todas'),
         ...(ehAdmin ? [{ rotulo: tr('Modelos de etiqueta'), icone: 'pricetags-outline', href: '/etiquetas', ativoEm: ['/etiquetas', '/etiqueta'] } satisfies Item] : []),
       ],
-    },
-    {
-      rotulo: tr('Vendas'), icone: 'cart-outline',
-      itens: [
-        { rotulo: tr('Vendas realizadas'), icone: 'receipt-outline', href: '/vendas', ativoEm: ['/vendas', '/venda'] },
-        ...(ehAdmin ? [{ rotulo: tr('Indicadores de vendas'), icone: 'stats-chart-outline', href: '/admin', ativoEm: ['/admin'] } satisfies Item] : []),
-        { rotulo: tr('Indicadores de produtos'), icone: 'bar-chart-outline', href: '/produtos/indicadores', ativoEm: ['/produtos/indicadores'] },
-      ],
-    },
+    } satisfies Grupo] : []),
     {
       rotulo: tr('Cadastros'), icone: 'albums-outline',
       itens: [
         { rotulo: tr('Produtos'), icone: 'cube-outline', href: '/produtos', ativoEm: ['/produtos'] },
         { rotulo: tr('Clientes'), icone: 'people-outline', href: '/clientes', ativoEm: ['/clientes', '/cliente'] },
         { rotulo: tr('Tipos de produto'), icone: 'pricetag-outline', href: '/produtos/tipos', ativoEm: ['/produtos/tipos'] },
+        ...(empresas.length > 1 ? [{ rotulo: tr('Transferir produtos'), icone: 'git-compare-outline', href: '/produtos/transferir', ativoEm: ['/produtos/transferir'] } satisfies Item] : []),
       ],
     },
   ];
@@ -107,7 +108,7 @@ export function MenuLateral() {
   useEffect(() => {
     const doc = globalThis.document;
     if (!doc) return;
-    const ir: Record<string, Href> = { F2: '/ordem/nova', F3: '/venda/nova', F4: '/cliente/novo', F6: '/agendamento/novo' };
+    const ir: Record<string, Href> = { ...(usaOrdens && { F2: '/ordem/nova' }), F3: '/venda/nova', F4: '/cliente/novo', F6: '/agendamento/novo' };
     const tecla = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.altKey || e.metaKey || !ir[e.key]) return;
       e.preventDefault();
@@ -115,7 +116,7 @@ export function MenuLateral() {
     };
     doc.addEventListener('keydown', tecla);
     return () => doc.removeEventListener('keydown', tecla);
-  }, []);
+  }, [usaOrdens]);
 
   const confirmarSaida = () =>
     Alert.alert(tr('Sair da conta'), tr('Seus dados continuam salvos na nuvem.'), [
@@ -139,8 +140,8 @@ export function MenuLateral() {
       </View>
 
       <View style={st.rapidas}>
-        <BotaoRapido rotulo={tr('Nova OS')} icone="add" href="/ordem/nova" ativo={caminho === '/ordem/nova'} />
         <BotaoRapido rotulo={tr('Nova venda')} icone="cart-outline" href="/venda/nova" ativo={caminho === '/venda/nova'} />
+        {usaOrdens && <BotaoRapido rotulo={tr('Nova OS')} icone="add" href="/ordem/nova" ativo={caminho === '/ordem/nova'} />}
       </View>
 
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 12 }}>
@@ -166,7 +167,7 @@ export function MenuLateral() {
         )}
         <ItemMenu item={{ rotulo: tr('Configurações'), icone: 'settings-outline', href: '/ajustes', ativoEm: ['/ajustes', '/senha'] }} ativo={caminho.startsWith('/ajustes')} />
         <Text style={st.atalhos}>
-          {tr('Atalhos: F2 nova OS · F3 nova venda · F4 novo cliente · F6 agendar')}
+          {usaOrdens ? tr('Atalhos: F2 nova OS · F3 nova venda · F4 novo cliente · F6 agendar') : tr('Atalhos: F3 nova venda · F4 novo cliente · F6 agendar')}
         </Text>
       </ScrollView>
 

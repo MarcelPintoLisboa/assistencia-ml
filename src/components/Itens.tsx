@@ -2,8 +2,10 @@ import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import React, { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
-import { diasEntre, fmtData, fmtHora, PRIORIDADE, STATUS, TIPO_AG } from '../lib/format';
-import type { Agendamento, Cliente, OrdemServico } from '../lib/types';
+import { useDesktop } from '../lib/desktop';
+import { diasEntre, fmtData, fmtDataHora, fmtHora, fmtMoeda, PAGAMENTO, PRIORIDADE, STATUS, TIPO_AG } from '../lib/format';
+import { useDados } from '../lib/store';
+import type { Agendamento, Cliente, OrdemServico, Venda } from '../lib/types';
 import { colors, criarEstilos, radius } from '../theme';
 import { Badge, toque } from './ui';
 import { tr } from '../lib/idioma';
@@ -147,4 +149,52 @@ const s = criarEstilos(() => ({
   horaTxt: { color: colors.primary, fontSize: 15, fontWeight: '800', fontVariant: ['tabular-nums'] },
   horaData: { color: colors.textSec, fontSize: 11, marginTop: 2 },
   tipo: { color: colors.textSec, fontSize: 12, fontWeight: '600' },
+}));
+
+export function VendaItem({ v, cliente }: { v: Venda; cliente?: Cliente }) {
+  const desktop = useDesktop();
+  const { tipo } = useDados();
+  return (
+    <Pressable
+      onPress={() => router.push({ pathname: '/venda/[id]', params: { id: v.id } })}
+      style={({ pressed }) => [sv.item, pressed && { opacity: 0.75 }, v.status === 'cancelada' && { opacity: 0.5 }]}
+    >
+      <View style={sv.icone}>
+        <Ionicons name={tipo(v.itens[0]?.categoria ?? 'acessorio').icone} size={20} color={colors.primary} />
+      </View>
+      <View style={{ flex: 1, gap: 2 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <Text style={sv.num}>{tr('VENDA #')}{String(v.numero).padStart(4, '0')}</Text>
+          {v.status === 'cancelada' && <Badge label={tr('Cancelada')} color={colors.critical} icon="close-circle-outline" />}
+        </View>
+        <Text style={sv.titulo} numberOfLines={desktop ? 1 : 2}>
+          {v.itens.map((i) => (i.qtd > 1 ? `${i.qtd}× ${i.nome}` : i.nome)).join(', ')}
+        </Text>
+        <Text style={sv.sub}>
+          {cliente?.nome ?? tr('Consumidor')} · {tr(PAGAMENTO[v.pagamento])} · {fmtDataHora(v.data)}
+        </Text>
+        {!desktop && <Text style={sv.total}>{fmtMoeda(v.total)}</Text>}
+      </View>
+      {desktop && <Text style={sv.total}>{fmtMoeda(v.total)}</Text>}
+    </Pressable>
+  );
+}
+
+const sv = criarEstilos(() => ({
+  item: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    padding: 14,
+    marginBottom: 10,
+    backgroundColor: colors.card,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  icone: { width: 40, height: 40, borderRadius: 12, backgroundColor: colors.primary + '18', alignItems: 'center', justifyContent: 'center' },
+  num: { color: colors.primary, fontSize: 11, fontWeight: '800', letterSpacing: 0.8 },
+  titulo: { color: colors.text, fontWeight: '700', fontSize: 14 },
+  sub: { color: colors.textSec, fontSize: 12 },
+  total: { color: colors.text, fontWeight: '800', fontSize: 15 },
 }));

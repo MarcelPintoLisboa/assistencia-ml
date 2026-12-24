@@ -174,6 +174,7 @@ function Carregamento() {
           <Stack.Screen name="venda/[id]" options={{ title: tr('Venda') }} />
           <Stack.Screen name="produtos/editar" options={{ title: tr('Produto'), presentation: 'modal' }} />
           <Stack.Screen name="produtos/tipos" options={{ title: tr('Tipos de produto') }} />
+          <Stack.Screen name="produtos/transferir" options={{ title: tr('Transferir produtos') }} />
           <Stack.Screen name="produtos/story" options={{ title: tr('Story do Instagram') }} />
           <Stack.Screen name="produtos/indicadores" options={{ title: tr('Indicadores de produtos') }} />
           <Stack.Screen name="admin" options={{ title: tr('Painel do administrador') }} />

@@ -36,7 +36,7 @@ export default function Admin() {
 }
 
 function Indicadores() {
-  const { vendas, produtos: todos, tipo, ordens, loja } = useDados();
+  const { vendas, produtos: todos, tipo, ordens, loja, usaOrdens } = useDados();
   const produtos = todos.filter((p) => !p.excluido);
   const [periodo, setPeriodo] = useState<Periodo>('mes');
 
@@ -133,7 +133,7 @@ function Indicadores() {
         <Kpi icon="trending-up-outline" label={tr('Lucro bruto · {0}%', dados.margem.toFixed(0))} valor={fmtMoeda(dados.lucro)} />
         <Kpi icon="receipt-outline" label={tr('Vendas')} valor={`${dados.qtd}`} sub={tr('{0} itens', dados.unidades)} />
         <Kpi icon="pricetag-outline" label={tr('Ticket médio')} valor={fmtMoeda(dados.ticket)} />
-        <Kpi icon="construct-outline" label={tr('Serviços entregues')} valor={fmtMoeda(dados.servicos)} />
+        {usaOrdens && <Kpi icon="construct-outline" label={tr('Serviços entregues')} valor={fmtMoeda(dados.servicos)} />}
         <Kpi icon="close-circle-outline" label={tr('Canceladas')} valor={`${dados.canceladas}`} />
       </View>
 

@@ -36,7 +36,7 @@ export default function Ajustes() {
   const insets = useSafeAreaInsets();
   const desktop = useDesktop();
   const m = desktop ? 28 : 16;
-  const { clientes, produtos, tipos, ordens, agendamentos, loja, ehAdmin } = useDados();
+  const { clientes, produtos, tipos, ordens, vendas, agendamentos, loja, ehAdmin, usaOrdens } = useDados();
   const { user, sair } = useAuth();
   const { equipeDisponivel, ehAdminGeral, empresa, empresas } = useConta();
   const abertas = ordens.filter((o) => !['entregue', 'cancelado'].includes(o.status)).length;
@@ -85,17 +85,6 @@ export default function Ajustes() {
       {/* no computador estes atalhos ficam no menu lateral */}
       {!desktop && (
         <>
-          <Titulo>{tr('Ordens de serviço')}</Titulo>
-          <Card style={{ paddingVertical: 4 }}>
-            <ItemMenu icon="add-circle-outline" titulo={tr('Nova OS')} desc={tr('Registrar a entrada de um equipamento')} onPress={() => router.push('/ordem/nova')} />
-            <ItemMenu icon="folder-open-outline" titulo={tr('Em aberto')} desc={contarOs(abertas)} onPress={() => router.push({ pathname: '/ordens', params: { filtro: 'abertas' } })} borda />
-            <ItemMenu icon="alert-circle-outline" titulo={tr('Atrasadas')} desc={contarOs(ordens.filter(estaAtrasada).length)} onPress={() => router.push({ pathname: '/ordens', params: { filtro: 'atrasadas' } })} borda />
-            <ItemMenu icon="checkmark-done-outline" titulo={tr('Prontas para retirada')} desc={contarOs(ordens.filter((o) => o.status === 'pronto').length)} onPress={() => router.push({ pathname: '/ordens', params: { filtro: 'pronto' } })} borda />
-            {ehAdmin && (
-              <ItemMenu icon="pricetags-outline" titulo={tr('Modelos de etiqueta')} desc={tr('Imagem de fundo, cores e tamanho')} onPress={() => router.push('/etiquetas')} borda />
-            )}
-          </Card>
-
           <Titulo>{tr('Vendas')}</Titulo>
           <Card style={{ paddingVertical: 4 }}>
             <ItemMenu icon="cart-outline" titulo={tr('Nova venda')} desc={tr('Vender produtos do estoque')} onPress={() => router.push('/venda/nova')} />
@@ -106,18 +95,36 @@ export default function Ajustes() {
             <ItemMenu icon="bar-chart-outline" titulo={tr('Indicadores de produtos')} desc={tr('Estoque, vendas e filtros por tipo, condição, marca…')} onPress={() => router.push('/produtos/indicadores')} borda />
           </Card>
 
+          {usaOrdens && (
+            <>
+              <Titulo>{tr('Ordens de serviço')}</Titulo>
+              <Card style={{ paddingVertical: 4 }}>
+                <ItemMenu icon="add-circle-outline" titulo={tr('Nova OS')} desc={tr('Registrar a entrada de um equipamento')} onPress={() => router.push('/ordem/nova')} />
+                <ItemMenu icon="folder-open-outline" titulo={tr('Em aberto')} desc={contarOs(abertas)} onPress={() => router.push({ pathname: '/ordens', params: { filtro: 'abertas' } })} borda />
+                <ItemMenu icon="alert-circle-outline" titulo={tr('Atrasadas')} desc={contarOs(ordens.filter(estaAtrasada).length)} onPress={() => router.push({ pathname: '/ordens', params: { filtro: 'atrasadas' } })} borda />
+                <ItemMenu icon="checkmark-done-outline" titulo={tr('Prontas para retirada')} desc={contarOs(ordens.filter((o) => o.status === 'pronto').length)} onPress={() => router.push({ pathname: '/ordens', params: { filtro: 'pronto' } })} borda />
+                {ehAdmin && (
+                  <ItemMenu icon="pricetags-outline" titulo={tr('Modelos de etiqueta')} desc={tr('Imagem de fundo, cores e tamanho')} onPress={() => router.push('/etiquetas')} borda />
+                )}
+              </Card>
+            </>
+          )}
+
           <Titulo>{tr('Cadastros')}</Titulo>
           <Card style={{ paddingVertical: 4 }}>
             <ItemMenu icon="cube-outline" titulo={tr('Produtos')} desc={tr('{0} cadastrados', produtos.filter((p) => !p.excluido).length)} onPress={() => router.push('/produtos')} />
             <ItemMenu icon="people-outline" titulo={tr('Clientes')} desc={tr('{0} cadastrados', clientes.length)} onPress={() => router.push('/clientes')} borda />
             <ItemMenu icon="pricetag-outline" titulo={tr('Tipos de produto')} desc={tr('{0} cadastrados', tipos.length)} onPress={() => router.push('/produtos/tipos')} borda />
+            {empresas.length > 1 && (
+              <ItemMenu icon="git-compare-outline" titulo={tr('Transferir produtos')} desc={tr('Copiar ou mover produtos entre as suas empresas')} onPress={() => router.push('/produtos/transferir')} borda />
+            )}
           </Card>
 
           {ehAdmin && (
             <>
               <Titulo>{tr('Administração')}</Titulo>
               <Card style={{ paddingVertical: 4 }}>
-                <ItemMenu icon="storefront-outline" titulo={tr('Minha empresa')} desc={tr('Nome, slogan, logo e textos dos documentos')} onPress={() => router.push('/loja')} />
+                <ItemMenu icon="storefront-outline" titulo={tr('Minha empresa')} desc={tr('Nome, logo, documentos e ordens de serviço')} onPress={() => router.push('/loja')} />
               </Card>
 
               <Titulo>{tr('Cadastro admin')}</Titulo>
@@ -170,7 +177,8 @@ export default function Ajustes() {
 
       <Titulo>{tr('Seus dados')}</Titulo>
       <Card style={{ flexDirection: 'row', justifyContent: 'space-around' }}>
-        <Num n={ordens.length} label={tr('Ordens')} />
+        <Num n={vendas.length} label={tr('Vendas')} />
+        {usaOrdens && <Num n={ordens.length} label={tr('Ordens')} />}
         <Num n={clientes.length} label={tr('Clientes')} />
         <Num n={agendamentos.length} label={tr('Agendamentos')} />
       </Card>
@@ -180,7 +188,9 @@ export default function Ajustes() {
         <View style={{ flexDirection: 'row', gap: 10 }}>
           <Ionicons name="notifications-outline" size={20} color={colors.primary} />
           <Text style={{ color: colors.textSec, flex: 1, lineHeight: 20 }}>
-            {tr('O app avisa antes de cada agendamento (no horário que você escolher) e às 8h do dia da previsão de entrega de cada OS.')}
+            {usaOrdens
+              ? tr('O app avisa antes de cada agendamento (no horário que você escolher) e às 8h do dia da previsão de entrega de cada OS.')
+              : tr('O app avisa antes de cada agendamento, no horário que você escolher.')}
           </Text>
         </View>
         <Botao

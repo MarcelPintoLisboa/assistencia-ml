@@ -8,6 +8,8 @@
 
 Depois rode também `supabase/migrations/20261225_empresas_e_acessos.sql`, que cria o cadastro de empresas e permite que uma pessoa tenha acesso a várias (já inclui o que havia no 20261224). Na primeira execução ele também leva todos os produtos já cadastrados para a FLYGAMES; a origem de cada um fica em `assistencia_produtos_movidos`.
 
+O script `supabase/migrations/20261226_ordens_opcionais.sql` torna a ordem de serviço opcional por empresa. Ela começa desligada em todas; o administrador liga em Minha empresa, ou o administrador geral na criação e na edição, em Empresas. Desligar só esconde as telas, sem apagar nenhuma OS.
+
 Depois do 20261225, **não rode de novo** o 20261124 nem o 20261224: eles trazem as regras antigas. Quem já usava o app e tinha dados vira automaticamente dono e administrador da própria empresa.
 
 Antes de rodar o script, o app continua funcionando como antes (cada conta com os próprios dados), mas as telas de acesso mostram um aviso pedindo o script.

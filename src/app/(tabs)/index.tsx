@@ -6,7 +6,7 @@ import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GraficoEntradasSaidas, Ponto } from '../../components/GraficoEntradasSaidas';
 import { LogoEmpresa } from '../../components/LogoEmpresa';
-import { AgendamentoItem, estaAtrasada } from '../../components/Itens';
+import { AgendamentoItem, estaAtrasada, VendaItem } from '../../components/Itens';
 import { Botao, Card, Chips, Titulo, Vazio } from '../../components/ui';
 import { DIAS_SEMANA, diasEntre, fmtMoeda, inicioDoDia, MESES, MESES_LONGOS, mesmoDia, STATUS, STATUS_ORDEM } from '../../lib/format';
 import { useDeitado, useDesktop, useDuasColunas } from '../../lib/desktop';
@@ -23,7 +23,9 @@ export default function Painel() {
   const desktop = useDesktop();
   const deitado = useDeitado();
   const duas = useDuasColunas();
-  const { ordens, agendamentos, cliente, alternarAgendamento, carregado, loja } = useDados();
+  const { ordens: todasOrdens, vendas, produtos, agendamentos, cliente, alternarAgendamento, carregado, loja, usaOrdens, ehAdmin } = useDados();
+  // ordem de serviço desligada na empresa: nada de OS aparece no painel
+  const ordens = useMemo(() => (usaOrdens ? todasOrdens : []), [usaOrdens, todasOrdens]);
   const { empresas } = useConta();
   const [periodo, setPeriodo] = useState<Periodo>('7d');
   const agora = new Date();
@@ -46,6 +48,25 @@ export default function Painel() {
     return { abertas, entradasMes, saidasMes: saidasMes.length, prontos, atrasadas, faturamento, tempoMedio, porStatus };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ordens]);
+
+  const vd = useMemo(() => {
+    const hoje = new Date();
+    const iniMes = new Date(hoje.getFullYear(), hoje.getMonth(), 1);
+    const ok = vendas.filter((v) => v.status === 'concluida');
+    const doMes = ok.filter((v) => new Date(v.data) >= iniMes);
+    const total = doMes.reduce((t, v) => t + v.total, 0);
+    return {
+      hoje: ok.filter((v) => mesmoDia(new Date(v.data), hoje)).length,
+      mes: doMes.length,
+      itens: doMes.reduce((t, v) => t + v.itens.reduce((s, i) => s + i.qtd, 0), 0),
+      total,
+      ticket: doMes.length ? total / doMes.length : 0,
+      ultimas: [...vendas].sort((a, b) => b.data.localeCompare(a.data)).slice(0, 4),
+    };
+  }, [vendas]);
+  const aVenda = produtos.filter((p) => p.ativo && !p.excluido);
+  const semEstoque = aVenda.filter((p) => p.estoque <= 0).length;
+  const estoqueBaixo = aVenda.filter((p) => p.estoque > 0 && p.estoque <= p.estoqueMinimo).length;
 
   const serie: Ponto[] = useMemo(() => {
     const contar = (ini: Date, fim: Date) => ({
@@ -91,6 +112,10 @@ export default function Painel() {
   const avisos: { icon: IconName; cor: string; texto: string; onPress: () => void }[] = [];
   if (ind.atrasadas.length)
     avisos.push({ icon: 'alert-circle', cor: colors.critical, texto: tr('{0} OS com prazo de entrega vencido', ind.atrasadas.length), onPress: () => router.push({ pathname: '/ordens', params: { filtro: 'atrasadas' } }) });
+  if (semEstoque)
+    avisos.push({ icon: 'cube', cor: colors.critical, texto: tr('{0} produto(s) sem estoque', semEstoque), onPress: () => router.push('/produtos') });
+  if (estoqueBaixo)
+    avisos.push({ icon: 'trending-down', cor: colors.warning, texto: tr('{0} produto(s) com estoque baixo', estoqueBaixo), onPress: () => router.push('/produtos') });
   if (agAtrasados)
     avisos.push({ icon: 'calendar', cor: colors.serious, texto: tr('{0} agendamento(s) passados sem conclusão', agAtrasados), onPress: () => router.push('/agenda') });
   if (agHoje)
@@ -132,19 +157,20 @@ export default function Painel() {
           {tr(DIAS_SEMANA[agora.getDay()])}, {agora.getDate()}{tr(' de ')}{idiomaAtual() === 'en' ? tr(MESES_LONGOS[agora.getMonth()]) : MESES_LONGOS[agora.getMonth()].toLowerCase()}
         </Text>
         <View style={st.heroResumo}>
-          <ResumoHero n={ind.abertas.length} label={tr('em bancada')} />
+          <ResumoHero n={vd.hoje} label={tr('vendas hoje')} />
           <View style={st.sep} />
-          <ResumoHero n={ind.prontos.length} label={tr('prontos')} />
+          {usaOrdens ? <ResumoHero n={ind.abertas.length} label={tr('em bancada')} /> : <ResumoHero n={aVenda.length} label={tr('à venda')} />}
           <View style={st.sep} />
           <ResumoHero n={agHoje} label={tr('hoje na agenda')} />
         </View>
       </View>
 
       <View style={{ paddingHorizontal: desktop ? 28 : 16 }}>
-        {carregado && ordens.length === 0 ? (
+        {carregado && !ordens.length && !vendas.length && !aVenda.length ? (
           <Card style={{ marginTop: 8 }}>
-            <Vazio icon="rocket-outline" texto={tr('Bem-vindo! Cadastre sua primeira ordem de serviço.')}>
-              <Botao label={tr('Nova ordem de serviço')} icon="add" onPress={() => router.push('/ordem/nova')} style={{ alignSelf: 'stretch' }} />
+            <Vazio icon="rocket-outline" texto={tr('Bem-vindo! Cadastre seu primeiro produto para começar a vender.')}>
+              <Botao label={tr('Cadastrar produto')} icon="add" onPress={() => router.push('/produtos/editar')} style={{ alignSelf: 'stretch' }} />
+              {usaOrdens && <Botao label={tr('Nova ordem de serviço')} variante="secundario" icon="add" onPress={() => router.push('/ordem/nova')} style={{ alignSelf: 'stretch' }} />}
             </Vazio>
           </Card>
         ) : (
@@ -153,8 +179,12 @@ export default function Painel() {
             <View style={duas ? st.colA : undefined}>
             {/* Ações rápidas */}
             <View style={st.acoes}>
-              <Acao icon="add-circle" label={tr('Nova OS')} onPress={() => router.push('/ordem/nova')} />
               <Acao icon="cart" label={tr('Venda')} onPress={() => router.push('/venda/nova')} />
+              {usaOrdens ? (
+                <Acao icon="add-circle" label={tr('Nova OS')} onPress={() => router.push('/ordem/nova')} />
+              ) : (
+                <Acao icon="cube" label={tr('Produto')} onPress={() => router.push('/produtos/editar')} />
+              )}
               <Acao icon="calendar" label={tr('Agendar')} onPress={() => router.push('/agendamento/novo')} />
               <Acao icon="person-add" label={tr('Cliente')} onPress={() => router.push('/cliente/novo')} />
             </View>
@@ -174,7 +204,17 @@ export default function Painel() {
               </>
             )}
 
-            <Titulo>{tr('Indicadores do mês')}</Titulo>
+            <Titulo acao={ehAdmin ? { label: tr('Indicadores'), onPress: () => router.push('/admin') } : undefined}>{tr('Vendas do mês')}</Titulo>
+            <View style={st.kpis}>
+              <Kpi icon="cart-outline" label={tr('Vendas')} valor={String(vd.mes)} />
+              <Kpi icon="cube-outline" label={tr('Itens vendidos')} valor={String(vd.itens)} />
+              {ehAdmin && <Kpi icon="cash-outline" label={tr('Faturamento')} valor={fmtMoeda(vd.total)} pequeno />}
+              {ehAdmin && <Kpi icon="receipt-outline" label={tr('Ticket médio')} valor={fmtMoeda(vd.ticket)} pequeno />}
+            </View>
+
+            {usaOrdens && (
+              <>
+            <Titulo>{tr('Ordens de serviço no mês')}</Titulo>
             <View style={st.kpis}>
               <Kpi icon="log-in-outline" label={tr('Entradas')} valor={String(ind.entradasMes)} />
               <Kpi icon="log-out-outline" label={tr('Saídas')} valor={String(ind.saidasMes)} />
@@ -195,9 +235,22 @@ export default function Painel() {
               />
               <GraficoEntradasSaidas dados={serie} />
             </Card>
+              </>
+            )}
 
             </View>
             <View style={duas ? st.colB : undefined}>
+            <Titulo acao={{ label: tr('Ver todas'), onPress: () => router.push('/vendas') }}>{tr('Últimas vendas')}</Titulo>
+            {vd.ultimas.length === 0 ? (
+              <Card>
+                <Text style={{ color: colors.textSec }}>{tr('Nenhuma venda registrada ainda.')}</Text>
+              </Card>
+            ) : (
+              vd.ultimas.map((v) => <VendaItem key={v.id} v={v} cliente={cliente(v.clienteId)} />)
+            )}
+
+            {usaOrdens && (
+              <>
             <Titulo acao={{ label: tr('Ver todas'), onPress: () => router.push('/ordens') }}>{tr('Equipamentos por etapa')}</Titulo>
             <Card>
               {ind.porStatus.map(({ s, n }) => (
@@ -215,6 +268,8 @@ export default function Painel() {
                 </Pressable>
               ))}
             </Card>
+              </>
+            )}
 
             <Titulo acao={{ label: tr('Agenda'), onPress: () => router.push('/agenda') }}>{tr('Próximos compromissos')}</Titulo>
             {proximos.length === 0 ? (

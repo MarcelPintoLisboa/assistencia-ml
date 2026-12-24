@@ -17,7 +17,7 @@ const icone = (nome: IconName, ativo: IconName) =>
   };
 
 export default function TabsLayout() {
-  const { agendamentos } = useDados();
+  const { agendamentos, usaOrdens } = useDados();
   const { versao } = usePreferencias();
   const desktop = useDesktop();
   const deitado = useDeitado();
@@ -42,9 +42,10 @@ export default function TabsLayout() {
       }}
     >
       <Tabs.Screen name="index" options={{ title: tr('Painel'), tabBarIcon: icone('speedometer-outline', 'speedometer') }} />
-      <Tabs.Screen name="ordens" options={{ title: tr('Ordens'), tabBarIcon: icone('construct-outline', 'construct') }} />
       <Tabs.Screen name="vendas" options={{ title: tr('Vendas'), tabBarIcon: icone('cart-outline', 'cart') }} />
       <Tabs.Screen name="produtos" options={{ title: tr('Produtos'), tabBarIcon: icone('cube-outline', 'cube') }} />
+      {/* sem href a aba não aparece */}
+      <Tabs.Screen name="ordens" options={{ title: tr('Ordens'), tabBarIcon: icone('construct-outline', 'construct'), ...(!usaOrdens && { href: null }) }} />
       <Tabs.Screen
         name="agenda"
         options={{

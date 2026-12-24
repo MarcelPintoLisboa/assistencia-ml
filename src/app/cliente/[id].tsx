@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import * as Linking from 'expo-linking';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { Alert, Platform, Pressable, ScrollView, Text, View } from 'react-native';
-import { OrdemItem } from '../../components/Itens';
+import { OrdemItem, VendaItem } from '../../components/Itens';
 import { Botao, Card, Linha, Titulo, Vazio } from '../../components/ui';
 import { fmtData, fmtMoeda } from '../../lib/format';
 import { useDados } from '../../lib/store';
@@ -11,12 +11,16 @@ import { tr } from '../../lib/idioma';
 
 export default function DetalheCliente() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { cliente, ordens, removerCliente } = useDados();
+  const { cliente, ordens, vendas, removerCliente, usaOrdens } = useDados();
   const c = cliente(id);
   if (!c) return <Vazio icon="help-circle-outline" texto={tr('Cliente não encontrado.')} />;
 
   const os = ordens.filter((o) => o.clienteId === c.id).sort((a, b) => b.dataEntrada.localeCompare(a.dataEntrada));
-  const total = os.filter((o) => o.status === 'entregue').reduce((t, o) => t + (o.valorFinal || o.valorOrcamento), 0);
+  const compras = vendas.filter((v) => v.clienteId === c.id).sort((a, b) => b.data.localeCompare(a.data));
+  const concluidas = compras.filter((v) => v.status === 'concluida');
+  const total =
+    concluidas.reduce((t, v) => t + v.total, 0) +
+    (usaOrdens ? os.filter((o) => o.status === 'entregue').reduce((t, o) => t + (o.valorFinal || o.valorOrcamento), 0) : 0);
 
   const excluir = () => {
     if (os.length) {
@@ -76,15 +80,32 @@ export default function DetalheCliente() {
 
         <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
           <Card style={{ flex: 1, alignItems: 'center' }}>
-            <Text style={{ color: colors.primary, fontSize: 22, fontWeight: '800' }}>{os.length}</Text>
-            <Text style={{ color: colors.textSec, fontSize: 12 }}>{tr('Atendimentos')}</Text>
+            <Text style={{ color: colors.primary, fontSize: 22, fontWeight: '800' }}>{concluidas.length}</Text>
+            <Text style={{ color: colors.textSec, fontSize: 12 }}>{tr('Compras')}</Text>
           </Card>
+          {usaOrdens && (
+            <Card style={{ flex: 1, alignItems: 'center' }}>
+              <Text style={{ color: colors.primary, fontSize: 22, fontWeight: '800' }}>{os.length}</Text>
+              <Text style={{ color: colors.textSec, fontSize: 12 }}>{tr('Atendimentos')}</Text>
+            </Card>
+          )}
           <Card style={{ flex: 1, alignItems: 'center' }}>
             <Text style={{ color: colors.primary, fontSize: 18, fontWeight: '800' }}>{fmtMoeda(total)}</Text>
             <Text style={{ color: colors.textSec, fontSize: 12 }}>{tr('Total gasto')}</Text>
           </Card>
         </View>
 
+        <Titulo>{tr('Compras')}</Titulo>
+        {compras.length === 0 ? (
+          <Card>
+            <Text style={{ color: colors.textSec }}>{tr('Nenhuma compra deste cliente.')}</Text>
+          </Card>
+        ) : (
+          compras.map((v) => <VendaItem key={v.id} v={v} cliente={c} />)
+        )}
+
+        {usaOrdens && (
+          <>
         <Titulo acao={{ label: tr('+ Nova OS'), onPress: () => router.push({ pathname: '/ordem/nova', params: { clienteId: c.id } }) }}>
           {tr('Ordens de serviço')}
         </Titulo>
@@ -94,6 +115,8 @@ export default function DetalheCliente() {
           </Card>
         ) : (
           os.map((o) => <OrdemItem key={o.id} o={o} cliente={c} />)
+        )}
+          </>
         )}
 
         <Botao label={tr('Excluir cliente')} variante="perigo" icon="trash-outline" onPress={excluir} style={{ marginTop: 28 }} />

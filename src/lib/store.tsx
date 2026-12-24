@@ -93,6 +93,8 @@ interface Ctx extends AppData {
   // Loja (cabeçalho das fichas)
   loja: DadosLoja;
   salvarLoja: (l: DadosLoja) => Promise<void>;
+  /** A empresa usa ordens de serviço (o administrador liga em "Minha empresa"). false = as telas de OS não aparecem */
+  usaOrdens: boolean;
   /** Usuário logado é administrador (vem do cadastro da equipe) */
   ehAdmin: boolean;
 }
@@ -146,7 +148,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       modelosRef.current = m;
       setModelos(m);
       // empresa sem dados cadastrados: não mostra o nome e os contatos de outra
-      setLoja({ ...LOJA_PADRAO, ...(nuvem.loja ?? (empresasRef.current.length ? { ...LOJA_VAZIA, nome: empresasRef.current.find((e) => e.id === dono)?.nome ?? '' } : {})) });
+      setLoja({ ...LOJA_PADRAO, ...(nuvem.loja ?? (empresasRef.current.length ? { ...LOJA_VAZIA, nome: empresasRef.current.find((e) => e.id === dono)?.nome ?? '' } : {})), usaOrdens: nuvem.usaOrdens });
       setErroCarga('');
     } catch (e) {
       setErroCarga(mensagemErro(e));
@@ -465,6 +467,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       removerModelo,
       loja,
       salvarLoja,
+      usaOrdens: loja.usaOrdens !== false,
       ehAdmin,
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps

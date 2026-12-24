@@ -287,4 +287,6 @@ export interface DadosLoja {
   marcaDagua: boolean;
   obsOrcamento: string;
   termoVenda: string;
+  /** A empresa usa ordens de serviço? undefined = coluna ainda não existe no banco (script 20261226): mostra, como antes */
+  usaOrdens?: boolean;
 }

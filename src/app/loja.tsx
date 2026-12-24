@@ -4,6 +4,7 @@ import { router, Stack } from 'expo-router';
 import { useState } from 'react';
 import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, Switch, Text, View } from 'react-native';
 import { FaltaPreencher, useObrigatorios } from '../components/Obrigatorios';
+import { OpcaoOrdens } from '../components/OpcaoOrdens';
 import { Botao, Campo, Card, Titulo } from '../components/ui';
 import { LOJA_PADRAO } from '../lib/documentos';
 import { escolherImagem } from '../lib/imagens';
@@ -85,6 +86,11 @@ export default function Loja() {
           <Campo label={tr('E-mail')} value={l.email} onChangeText={(t) => set('email', t)} autoCapitalize="none" keyboardType="email-address" />
           <Campo label="Instagram" value={l.instagram} onChangeText={(t) => set('instagram', t)} autoCapitalize="none" />
           <Campo label={tr('CNPJ (opcional)')} value={l.documento} onChangeText={(t) => set('documento', t)} keyboardType="numbers-and-punctuation" />
+        </Card>
+
+        <Titulo>{tr('Ordens de serviço')}</Titulo>
+        <Card>
+          <OpcaoOrdens valor={l.usaOrdens} disponivel={l.usaOrdens !== undefined} onChange={(v) => set('usaOrdens', v)} />
         </Card>
 
         <Titulo>{tr('Textos das fichas')}</Titulo>

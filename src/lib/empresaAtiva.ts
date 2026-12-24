@@ -21,14 +21,14 @@ const chave = (usuario: string) => `@assistencia-ml/empresa-v1/${usuario}`;
 export const lerEmpresaSalva = (usuario: string) => AsyncStorage.getItem(chave(usuario)).catch(() => null);
 export const salvarEmpresaEscolhida = (usuario: string, id: string) => AsyncStorage.setItem(chave(usuario), id).catch(() => {});
 
-/** fetch que informa a empresa aberta nas consultas ao banco. */
+/** fetch que informa a empresa aberta nas consultas ao banco (ou outra, se a consulta já disser qual). */
 export const fetchDaEmpresa =
   (base: typeof fetch): typeof fetch =>
   (entrada, init) => {
     const url = typeof entrada === 'string' ? entrada : entrada instanceof URL ? entrada.href : entrada.url;
     if (!ativa || !url.includes('/rest/v1/')) return base(entrada, init);
     const headers = new Headers(init?.headers);
-    headers.set('x-empresa', ativa);
+    if (!headers.has('x-empresa')) headers.set('x-empresa', ativa);
     return base(entrada, { ...init, headers });
   };
 
