@@ -11,11 +11,15 @@ import type { FormaPagamento, ItemVenda } from '../../lib/types';
 import { colors, criarEstilos, radius } from '../../theme';
 import { tr } from '../../lib/idioma';
 
+/** No celular em pé o carrinho fica embaixo da lista: mostra estes e um botão para ver todos. */
+const PRIMEIROS = 8;
+
 export default function NovaVenda() {
   const { produtos, tipo, clientes, registrarVenda, salvarCliente } = useDados();
   const desktop = useDesktop();
   const duas = useDuasColunas();
   const [busca, setBusca] = useState('');
+  const [verTodos, setVerTodos] = useState(false);
   const [itens, setItens] = useState<ItemVenda[]>([]);
   const [desconto, setDesconto] = useState('');
   const [pagamento, setPagamento] = useState<FormaPagamento>('pix');
@@ -27,10 +31,10 @@ export default function NovaVenda() {
 
   const disponiveis = useMemo(() => {
     const q = busca.trim().toLowerCase();
-    return produtos
-      .filter((p) => p.ativo && !p.excluido && (!q || `${p.nome} ${p.marca} ${p.sku}`.toLowerCase().includes(q)))
-      .slice(0, q ? 30 : 8);
+    return produtos.filter((p) => p.ativo && !p.excluido && (!q || `${p.nome} ${p.marca} ${p.sku}`.toLowerCase().includes(q)));
   }, [produtos, busca]);
+  const recolhe = !duas && !busca.trim() && disponiveis.length > PRIMEIROS;
+  const visiveis = recolhe && !verTodos ? disponiveis.slice(0, PRIMEIROS) : disponiveis;
 
   const subtotal = itens.reduce((t, i) => t + i.qtd * i.precoUnit, 0);
   const desc = Math.min(subtotal, parseMoeda(desconto));
@@ -101,7 +105,7 @@ export default function NovaVenda() {
     <>
         <Busca value={busca} onChangeText={setBusca} placeholder={tr('Buscar produto, marca ou SKU')} />
         <View style={{ marginTop: 10, gap: 8 }}>
-          {disponiveis.map((p) => {
+          {visiveis.map((p) => {
             const noCarrinho = qtdNoCarrinho(p.id);
             return (
               <Pressable key={p.id} onPress={() => adicionar(p.id)} style={({ pressed }) => [st.prod, pressed && { opacity: 0.7 }, p.estoque <= 0 && { opacity: 0.45 }]}>
@@ -126,6 +130,14 @@ export default function NovaVenda() {
               </Pressable>
             );
           })}
+          {recolhe && (
+            <Botao
+              label={verTodos ? tr('Mostrar menos') : tr('Ver todos os produtos ({0})', disponiveis.length)}
+              variante="secundario"
+              icon={verTodos ? 'chevron-up' : 'chevron-down'}
+              onPress={() => setVerTodos(!verTodos)}
+            />
+          )}
           {disponiveis.length === 0 && (
             <Text style={{ color: colors.textSec }}>
               {tr('Nenhum produto encontrado.')}{' '}

@@ -917,4 +917,6 @@ export const en: Record<string, string> = {
   'Marca *': 'Brand *',
   'Modelo *': 'Model *',
   'Nome do produto': 'Product name',
+  'Mostrar menos': 'Show less',
+  'Ver todos os produtos ({0})': 'See all products ({0})',
 };
