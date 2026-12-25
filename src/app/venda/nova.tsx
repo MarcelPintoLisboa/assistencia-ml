@@ -15,7 +15,7 @@ import { tr } from '../../lib/idioma';
 const PRIMEIROS = 8;
 
 export default function NovaVenda() {
-  const { produtos, tipo, clientes, registrarVenda, salvarCliente } = useDados();
+  const { produtos, tipo, clientes, registrarVenda, salvarCliente, pode } = useDados();
   const desktop = useDesktop();
   const duas = useDuasColunas();
   const [busca, setBusca] = useState('');
@@ -49,7 +49,7 @@ export default function NovaVenda() {
     if (p.estoque <= 0) {
       return Alert.alert(tr('Sem estoque'), tr('{0} está sem estoque e não pode ser vendido. Adicione o estoque antes de vender.', p.nome), [
         { text: tr('Voltar'), style: 'cancel' },
-        { text: tr('Adicionar estoque'), onPress: () => router.push({ pathname: '/produtos/editar', params: { id: p.id } }) },
+        ...(pode('produtos') ? [{ text: tr('Adicionar estoque'), onPress: () => router.push({ pathname: '/produtos/editar', params: { id: p.id } }) }] : []),
       ]);
     }
     if (qtdNoCarrinho(pid) >= p.estoque) {
@@ -141,9 +141,11 @@ export default function NovaVenda() {
           {disponiveis.length === 0 && (
             <Text style={{ color: colors.textSec }}>
               {tr('Nenhum produto encontrado.')}{' '}
-              <Text style={{ color: colors.primary, fontWeight: '700' }} onPress={() => router.push('/produtos/editar')}>
-                {tr('Cadastrar produto')}
-              </Text>
+              {pode('produtos') && (
+                <Text style={{ color: colors.primary, fontWeight: '700' }} onPress={() => router.push('/produtos/editar')}>
+                  {tr('Cadastrar produto')}
+                </Text>
+              )}
             </Text>
           )}
         </View>

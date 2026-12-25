@@ -10,6 +10,10 @@ Depois rode também `supabase/migrations/20261225_empresas_e_acessos.sql`, que c
 
 O script `supabase/migrations/20261226_ordens_opcionais.sql` torna a ordem de serviço opcional por empresa. Ela começa desligada em todas; o administrador liga em Minha empresa, ou o administrador geral na criação e na edição, em Empresas. Desligar só esconde as telas, sem apagar nenhuma OS.
 
+O script `supabase/migrations/20261227_fornecedores.sql` cria o cadastro de fornecedores e o fornecedor (opcional) de cada produto.
+
+O script `supabase/migrations/20261228_controle_de_acessos.sql` ativa o controle de acessos (ver abaixo). Começa com tudo liberado.
+
 Depois do 20261225, **não rode de novo** o 20261124 nem o 20261224: eles trazem as regras antigas. Quem já usava o app e tinha dados vira automaticamente dono e administrador da própria empresa.
 
 Antes de rodar o script, o app continua funcionando como antes (cada conta com os próprios dados), mas as telas de acesso mostram um aviso pedindo o script.
@@ -52,12 +56,20 @@ O dono da empresa e o administrador geral não podem ser rebaixados nem removido
 |---|---|---|---|
 | OS, clientes, agenda, vendas, documentos e etiquetas | ✔ | ✔ | ✔ |
 | Cadastrar e editar produtos | ✔ | ✔ | ✔ (sem ver o custo) |
+| Cadastrar e editar fornecedores | ✔ | ✔ | ✔ |
+| Excluir fornecedor (só sem produtos) | ✔ | ✔ | — |
 | Excluir produto (exclusão lógica), cancelar venda | ✔ | ✔ | — |
 | Indicadores, custo e margem | ✔ | ✔ | — |
 | Empresa (nome e logo), modelos de etiqueta | ✔ | ✔ | — |
 | Adicionar e remover usuários da própria empresa | ✔ | ✔ | — |
 | Entrar em todas as empresas, criar e excluir empresas | ✔ | — | — |
 | Gerar nova senha provisória | ✔ | ✔ (quem só usa as empresas dele) | — |
+
+### Controle de acessos
+
+Em **Menu/Configurações → Controle de acessos**, que só o administrador vê, dá para bloquear funções para os usuários comuns: vendas, produtos, exportar e importar produtos, indicadores de produtos, tipos, fornecedores, clientes, agenda e ordens de serviço. Vale para todos os usuários comuns da empresa aberta; administradores sempre acessam tudo. A tabela acima mostra o que cada um pode fazer com tudo liberado.
+
+A lista fica em `assistencia_loja.bloqueios`, e o banco só aceita mudança feita por administrador. O bloqueio das telas é feito pelo app, não pelas regras do banco. Quem está com o app aberto vê a mudança ao abrir de novo.
 
 No banco, os acessos só mudam pela função `assistencia_definir_acessos`, que confere essas regras. O app envia a empresa aberta no cabeçalho `x-empresa` e a função `assistencia_dono` confere se a pessoa tem acesso a ela; sem acesso, o banco não devolve nem grava nada. As demais permissões da tabela acima são aplicadas pelo app.
 

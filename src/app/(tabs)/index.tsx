@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { ArteGamer } from '../../components/ArteGamer';
 import { router } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { Fragment, useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GraficoEntradasSaidas, Ponto } from '../../components/GraficoEntradasSaidas';
@@ -23,7 +23,7 @@ export default function Painel() {
   const desktop = useDesktop();
   const deitado = useDeitado();
   const duas = useDuasColunas();
-  const { ordens: todasOrdens, vendas, produtos, agendamentos, cliente, alternarAgendamento, carregado, loja, usaOrdens, ehAdmin } = useDados();
+  const { ordens: todasOrdens, vendas, produtos, agendamentos, cliente, alternarAgendamento, carregado, loja, usaOrdens, ehAdmin, pode } = useDados();
   // ordem de serviço desligada na empresa: nada de OS aparece no painel
   const ordens = useMemo(() => (usaOrdens ? todasOrdens : []), [usaOrdens, todasOrdens]);
   const { empresas } = useConta();
@@ -112,13 +112,13 @@ export default function Painel() {
   const avisos: { icon: IconName; cor: string; texto: string; onPress: () => void }[] = [];
   if (ind.atrasadas.length)
     avisos.push({ icon: 'alert-circle', cor: colors.critical, texto: tr('{0} OS com prazo de entrega vencido', ind.atrasadas.length), onPress: () => router.push({ pathname: '/ordens', params: { filtro: 'atrasadas' } }) });
-  if (semEstoque)
+  if (semEstoque && pode('produtos'))
     avisos.push({ icon: 'cube', cor: colors.critical, texto: tr('{0} produto(s) sem estoque', semEstoque), onPress: () => router.push('/produtos') });
-  if (estoqueBaixo)
+  if (estoqueBaixo && pode('produtos'))
     avisos.push({ icon: 'trending-down', cor: colors.warning, texto: tr('{0} produto(s) com estoque baixo', estoqueBaixo), onPress: () => router.push('/produtos') });
-  if (agAtrasados)
+  if (agAtrasados && pode('agenda'))
     avisos.push({ icon: 'calendar', cor: colors.serious, texto: tr('{0} agendamento(s) passados sem conclusão', agAtrasados), onPress: () => router.push('/agenda') });
-  if (agHoje)
+  if (agHoje && pode('agenda'))
     avisos.push({ icon: 'today', cor: colors.primary, texto: tr('{0} compromisso(s) para hoje', agHoje), onPress: () => router.push('/agenda') });
   const parados = ind.prontos.filter((o) => {
     const ult = o.historico[o.historico.length - 1];
@@ -128,6 +128,14 @@ export default function Painel() {
     avisos.push({ icon: 'hourglass', cor: colors.warning, texto: tr('{0} equipamento(s) prontos há 7+ dias sem retirada', parados), onPress: () => router.push({ pathname: '/ordens', params: { filtro: 'pronto' } }) });
   if (procPendentes)
     avisos.push({ icon: 'list', cor: colors.textSec, texto: tr('{0} procedimento(s) pendentes nas OS abertas', procPendentes), onPress: () => router.push('/ordens') });
+
+  // só o que a pessoa pode usar (Controle de acessos)
+  const resumo = [
+    ...(pode('vendas') ? [{ n: vd.hoje, label: tr('vendas hoje') }] : []),
+    ...(usaOrdens ? [{ n: ind.abertas.length, label: tr('em bancada') }] : pode('produtos') ? [{ n: aVenda.length, label: tr('à venda') }] : []),
+    ...(pode('agenda') ? [{ n: agHoje, label: tr('hoje na agenda') }] : []),
+  ];
+  const temAcoes = usaOrdens || pode('vendas') || pode('produtos') || pode('agenda') || pode('clientes');
 
   const saudacao = agora.getHours() < 12 ? tr('Bom dia') : agora.getHours() < 18 ? tr('Boa tarde') : tr('Boa noite');
   const maxStatus = Math.max(1, ...ind.porStatus.map((p) => p.n));
@@ -156,17 +164,20 @@ export default function Painel() {
         <Text style={[st.data, deitado && { marginBottom: 10 }]}>
           {tr(DIAS_SEMANA[agora.getDay()])}, {agora.getDate()}{tr(' de ')}{idiomaAtual() === 'en' ? tr(MESES_LONGOS[agora.getMonth()]) : MESES_LONGOS[agora.getMonth()].toLowerCase()}
         </Text>
-        <View style={st.heroResumo}>
-          <ResumoHero n={vd.hoje} label={tr('vendas hoje')} />
-          <View style={st.sep} />
-          {usaOrdens ? <ResumoHero n={ind.abertas.length} label={tr('em bancada')} /> : <ResumoHero n={aVenda.length} label={tr('à venda')} />}
-          <View style={st.sep} />
-          <ResumoHero n={agHoje} label={tr('hoje na agenda')} />
-        </View>
+        {resumo.length > 0 && (
+          <View style={st.heroResumo}>
+            {resumo.map((r, i) => (
+              <Fragment key={r.label}>
+                {i > 0 && <View style={st.sep} />}
+                <ResumoHero n={r.n} label={r.label} />
+              </Fragment>
+            ))}
+          </View>
+        )}
       </View>
 
       <View style={{ paddingHorizontal: desktop ? 28 : 16 }}>
-        {carregado && !ordens.length && !vendas.length && !aVenda.length ? (
+        {carregado && pode('produtos') && !ordens.length && !vendas.length && !aVenda.length ? (
           <Card style={{ marginTop: 8 }}>
             <Vazio icon="rocket-outline" texto={tr('Bem-vindo! Cadastre seu primeiro produto para começar a vender.')}>
               <Botao label={tr('Cadastrar produto')} icon="add" onPress={() => router.push('/produtos/editar')} style={{ alignSelf: 'stretch' }} />
@@ -178,16 +189,16 @@ export default function Painel() {
             <View style={duas ? st.colunas : undefined}>
             <View style={duas ? st.colA : undefined}>
             {/* Ações rápidas */}
-            <View style={st.acoes}>
-              <Acao icon="cart" label={tr('Venda')} onPress={() => router.push('/venda/nova')} />
+            {temAcoes && <View style={st.acoes}>
+              {pode('vendas') && <Acao icon="cart" label={tr('Venda')} onPress={() => router.push('/venda/nova')} />}
               {usaOrdens ? (
                 <Acao icon="add-circle" label={tr('Nova OS')} onPress={() => router.push('/ordem/nova')} />
-              ) : (
+              ) : pode('produtos') && (
                 <Acao icon="cube" label={tr('Produto')} onPress={() => router.push('/produtos/editar')} />
               )}
-              <Acao icon="calendar" label={tr('Agendar')} onPress={() => router.push('/agendamento/novo')} />
-              <Acao icon="person-add" label={tr('Cliente')} onPress={() => router.push('/cliente/novo')} />
-            </View>
+              {pode('agenda') && <Acao icon="calendar" label={tr('Agendar')} onPress={() => router.push('/agendamento/novo')} />}
+              {pode('clientes') && <Acao icon="person-add" label={tr('Cliente')} onPress={() => router.push('/cliente/novo')} />}
+            </View>}
 
             {avisos.length > 0 && (
               <>
@@ -204,6 +215,8 @@ export default function Painel() {
               </>
             )}
 
+            {pode('vendas') && (
+              <>
             <Titulo acao={ehAdmin ? { label: tr('Indicadores'), onPress: () => router.push('/admin') } : undefined}>{tr('Vendas do mês')}</Titulo>
             <View style={st.kpis}>
               <Kpi icon="cart-outline" label={tr('Vendas')} valor={String(vd.mes)} />
@@ -211,6 +224,8 @@ export default function Painel() {
               {ehAdmin && <Kpi icon="cash-outline" label={tr('Faturamento')} valor={fmtMoeda(vd.total)} pequeno />}
               {ehAdmin && <Kpi icon="receipt-outline" label={tr('Ticket médio')} valor={fmtMoeda(vd.ticket)} pequeno />}
             </View>
+              </>
+            )}
 
             {usaOrdens && (
               <>
@@ -240,6 +255,8 @@ export default function Painel() {
 
             </View>
             <View style={duas ? st.colB : undefined}>
+            {pode('vendas') && (
+              <>
             <Titulo acao={{ label: tr('Ver todas'), onPress: () => router.push('/vendas') }}>{tr('Últimas vendas')}</Titulo>
             {vd.ultimas.length === 0 ? (
               <Card>
@@ -247,6 +264,8 @@ export default function Painel() {
               </Card>
             ) : (
               vd.ultimas.map((v) => <VendaItem key={v.id} v={v} cliente={cliente(v.clienteId)} />)
+            )}
+              </>
             )}
 
             {usaOrdens && (
@@ -271,6 +290,8 @@ export default function Painel() {
               </>
             )}
 
+            {pode('agenda') && (
+              <>
             <Titulo acao={{ label: tr('Agenda'), onPress: () => router.push('/agenda') }}>{tr('Próximos compromissos')}</Titulo>
             {proximos.length === 0 ? (
               <Card>
@@ -280,6 +301,8 @@ export default function Painel() {
               proximos.map((a) => (
                 <AgendamentoItem key={a.id} a={a} cliente={cliente(a.clienteId)} onToggle={() => alternarAgendamento(a.id)} mostrarData />
               ))
+            )}
+              </>
             )}
             </View>
             </View>

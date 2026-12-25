@@ -7,6 +7,7 @@ import { Card, Chips, Titulo } from '../components/ui';
 import { DIAS_SEMANA, fmtMoeda, inicioDoDia, MESES, MESES_LONGOS, PAGAMENTO } from '../lib/format';
 import { useDuasColunas } from '../lib/desktop';
 import { useDados } from '../lib/store';
+import { nomeComparavel } from '../lib/tipos';
 import type { FormaPagamento } from '../lib/types';
 import { colors, criarEstilos, radius } from '../theme';
 import { tr } from '../lib/idioma';
@@ -57,6 +58,9 @@ function Indicadores() {
     const porCat = new Map<string, { valor: number; qtd: number }>();
     const porPg = new Map<FormaPagamento, number>();
     const porProd = new Map<string, { nome: string; qtd: number; valor: number }>();
+    // fabricante = marca do produto (os excluídos continuam na base); "DJI" e "dji" contam juntos
+    const marcas = new Map(todos.map((p) => [p.id, p.marca?.trim() ?? '']));
+    const porFab = new Map<string, { nome: string; qtd: number; valor: number }>();
     for (const v of ok) {
       porPg.set(v.pagamento, (porPg.get(v.pagamento) ?? 0) + v.total);
       const bruto = v.itens.reduce((t, i) => t + i.qtd * i.precoUnit, 0) || 1;
@@ -64,10 +68,20 @@ function Indicadores() {
         const val = i.qtd * i.precoUnit * (v.total / bruto); // rateia o desconto
         const c = porCat.get(i.categoria) ?? { valor: 0, qtd: 0 };
         porCat.set(i.categoria, { valor: c.valor + val, qtd: c.qtd + i.qtd });
+        const marca = marcas.get(i.produtoId) ?? '';
+        const chave = nomeComparavel(marca);
+        const f = porFab.get(chave) ?? { nome: marca || tr('Sem fabricante'), qtd: 0, valor: 0 };
+        porFab.set(chave, { ...f, qtd: f.qtd + i.qtd, valor: f.valor + val });
         const p = porProd.get(i.nome) ?? { nome: i.nome, qtd: 0, valor: 0 };
         porProd.set(i.nome, { ...p, qtd: p.qtd + i.qtd, valor: p.valor + val });
       }
     }
+
+    // até 7 fabricantes; o resto vira "Outros"
+    const fabs = [...porFab.values()].sort((a, b) => b.valor - a.valor);
+    const porFabricante = fabs.length > 8
+      ? [...fabs.slice(0, 7), fabs.slice(7).reduce((o, f) => ({ ...o, qtd: o.qtd + f.qtd, valor: o.valor + f.valor }), { nome: tr('Outros fabricantes'), qtd: 0, valor: 0 })]
+      : fabs;
 
     const servicos = ordens
       .filter((o) => o.status === 'entregue' && o.dataSaida && new Date(o.dataSaida) >= ini)
@@ -102,14 +116,16 @@ function Indicadores() {
       faturamento, lucro, margem: faturamento ? (lucro / faturamento) * 100 : 0, qtd: ok.length, unidades, canceladas,
       ticket: ok.length ? faturamento / ok.length : 0, servicos, serie,
       porCat: [...porCat.entries()].sort((a, b) => b[1].valor - a[1].valor),
+      porFabricante,
       porPg: [...porPg.entries()].sort((a, b) => b[1] - a[1]),
       top: [...porProd.values()].sort((a, b) => b.valor - a.valor).slice(0, 5),
     };
-  }, [vendas, ordens, periodo]);
+  }, [vendas, todos, ordens, periodo]);
 
   const estoqueBaixo = produtos.filter((p) => p.ativo && p.estoque <= p.estoqueMinimo);
   const valorEstoque = produtos.reduce((t, p) => t + Math.max(0, p.estoque) * p.custo, 0);
   const maxCat = Math.max(1, ...dados.porCat.map(([, v]) => v.valor));
+  const maxFab = Math.max(1, ...dados.porFabricante.map((f) => f.valor));
   const maxPg = Math.max(1, ...dados.porPg.map(([, v]) => v));
 
   return (
@@ -160,6 +176,28 @@ function Indicadores() {
             {tr(tipo('drone').nome)}: {Math.round(((dados.porCat.find(([c]) => c === 'drone')?.[1].valor ?? 0) / (dados.faturamento || 1)) * 100)}% · {tr(tipo('videogame').nome)}:{' '}
             {Math.round(((dados.porCat.find(([c]) => c === 'videogame')?.[1].valor ?? 0) / (dados.faturamento || 1)) * 100)}{tr('% do faturamento')}
           </Text>
+        )}
+      </Card>
+
+      <Titulo>{tr('Vendas por fabricante')}</Titulo>
+      <Card>
+        {dados.porFabricante.length === 0 && <Text style={{ color: colors.textSec }}>{tr('Sem vendas no período.')}</Text>}
+        {dados.porFabricante.map((f, i) => (
+          <View key={`${i}-${f.nome}`} style={st.barraLinha}>
+            <View style={{ width: 110 }}>
+              <Text style={{ color: colors.text, fontSize: 13 }} numberOfLines={1}>{f.nome}</Text>
+              <Text style={{ color: colors.textSec, fontSize: 11 }}>
+                {tr('{0} un.', f.qtd)} · {Math.round((f.valor / (dados.faturamento || 1)) * 100)}%
+              </Text>
+            </View>
+            <View style={st.trilho}>
+              <View style={[st.barra, { width: `${(f.valor / maxFab) * 100}%` }]} />
+            </View>
+            <Text style={st.barraVal}>{fmtMoeda(f.valor)}</Text>
+          </View>
+        ))}
+        {dados.porFabricante.length > 0 && (
+          <Text style={{ color: colors.textMuted, fontSize: 12, marginTop: 6 }}>{tr('O fabricante é a marca informada no cadastro do produto.')}</Text>
         )}
       </Card>
 

@@ -1,7 +1,7 @@
 // Arquivo JSON de produtos: exportado na tela Produtos e importado em qualquer empresa.
 import { tr } from './idioma';
 import { ICONES_TIPO, nomeComparavel } from './tipos';
-import type { FichaEntrada, Produto, TipoProduto } from './types';
+import type { FichaEntrada, Fornecedor, Produto, TipoProduto } from './types';
 
 const FORMATO = 'assistencia-ml/produtos';
 
@@ -10,12 +10,15 @@ export type ProdutoArquivo = Omit<Produto, 'id' | 'criadoEm' | 'excluido' | 'exc
 export interface ArquivoProdutos {
   empresa: string;
   tipos: TipoProduto[];
+  /** Fornecedores dos produtos do arquivo (vazio em arquivos antigos) */
+  fornecedores: Fornecedor[];
   produtos: ProdutoArquivo[];
 }
 
 /** comCusto = false: quem não é administrador não vê o custo, então ele também não sai no arquivo. */
-export function montarArquivo(produtos: Produto[], tipos: TipoProduto[], empresa: string, comCusto: boolean) {
+export function montarArquivo(produtos: Produto[], tipos: TipoProduto[], fornecedores: Fornecedor[], empresa: string, comCusto: boolean) {
   const usados = new Set(produtos.map((p) => p.categoria));
+  const fornecedoresUsados = new Set(produtos.map((p) => p.fornecedorId));
   return JSON.stringify(
     {
       formato: FORMATO,
@@ -23,6 +26,7 @@ export function montarArquivo(produtos: Produto[], tipos: TipoProduto[], empresa
       exportadoEm: new Date().toISOString(),
       empresa,
       tipos: tipos.filter((t) => usados.has(t.id)),
+      fornecedores: fornecedores.filter((f) => fornecedoresUsados.has(f.id)),
       produtos: produtos.map((p) => {
         const { id, criadoEm, excluido, excluidoEm, custo, ...resto } = p;
         return comCusto ? { ...resto, custo } : resto;
@@ -71,6 +75,18 @@ export function lerArquivo(conteudo: string): ArquivoProdutos {
     const nome = texto(t?.nome).trim();
     return id && nome ? [{ id, nome, icone: ICONES_TIPO.find((i) => i === t?.icone) ?? ICONES_TIPO[0] }] : [];
   });
+  const fornecedores = (Array.isArray(dados.fornecedores) ? dados.fornecedores : []).flatMap((x): Fornecedor[] => {
+    const f = objeto(x);
+    const id = texto(f?.id);
+    const nome = texto(f?.nome).trim();
+    if (!f || !id || !nome) return [];
+    const foto = texto(f.foto);
+    return [{
+      id, nome, contato: texto(f.contato), telefone: texto(f.telefone), email: texto(f.email), documento: texto(f.documento),
+      endereco: texto(f.endereco), notas: texto(f.notas),
+      foto: foto.startsWith('data:image/') ? foto : null, criadoEm: '',
+    }];
+  });
   const produtos = dados.produtos.map((x, i): ProdutoArquivo => {
     const p = objeto(x);
     const nome = texto(p?.nome).trim();
@@ -90,12 +106,13 @@ export function lerArquivo(conteudo: string): ArquivoProdutos {
       ativo: p.ativo !== false,
       celular: texto(p.celular),
       produto3d: p.produto3d === true,
+      fornecedorId: texto(p.fornecedorId) || null,
       foto: foto.startsWith('data:image/') ? foto : null,
       ficha: fichaSegura(p.ficha),
     };
   });
   if (!produtos.length) throw new Error(tr('O arquivo não tem nenhum produto.'));
-  return { empresa: texto(dados.empresa), tipos, produtos };
+  return { empresa: texto(dados.empresa), tipos, fornecedores, produtos };
 }
 
 /** Mesmo produto? Compara nome, marca, SKU e condição. */

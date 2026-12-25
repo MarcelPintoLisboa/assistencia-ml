@@ -36,7 +36,7 @@ export function MenuLateral() {
   const criando = caminho === '/ordem/nova' || caminho === '/venda/nova';
   const { sair } = useAuth();
   const { ehAdmin, ehAdminGeral, email, empresas } = useConta();
-  const { loja, agendamentos, ordens, usaOrdens } = useDados();
+  const { loja, agendamentos, ordens, usaOrdens, pode } = useDados();
 
   const hoje = new Date().toDateString();
   const agendaHoje = agendamentos.filter((a) => !a.concluido && new Date(a.data).toDateString() === hoje).length;
@@ -48,15 +48,15 @@ export function MenuLateral() {
   });
   const principais: Item[] = [
     { rotulo: tr('Painel'), icone: 'speedometer-outline', href: '/', ativoEm: ['/'] },
-    { rotulo: tr('Agenda'), icone: 'calendar-outline', href: '/agenda', ativoEm: ['/agenda', '/agendamento'], badge: agendaHoje },
+    ...(pode('agenda') ? [{ rotulo: tr('Agenda'), icone: 'calendar-outline', href: '/agenda', ativoEm: ['/agenda', '/agendamento'], badge: agendaHoje } satisfies Item] : []),
   ];
-  const grupos: Grupo[] = [
+  const todosOsGrupos: Grupo[] = [
     {
       rotulo: tr('Vendas'), icone: 'cart-outline',
       itens: [
-        { rotulo: tr('Vendas realizadas'), icone: 'receipt-outline', href: '/vendas', ativoEm: ['/vendas', '/venda'] },
+        ...(pode('vendas') ? [{ rotulo: tr('Vendas realizadas'), icone: 'receipt-outline', href: '/vendas', ativoEm: ['/vendas', '/venda'] } satisfies Item] : []),
         ...(ehAdmin ? [{ rotulo: tr('Indicadores de vendas'), icone: 'stats-chart-outline', href: '/admin', ativoEm: ['/admin'] } satisfies Item] : []),
-        { rotulo: tr('Indicadores de produtos'), icone: 'bar-chart-outline', href: '/produtos/indicadores', ativoEm: ['/produtos/indicadores'] },
+        ...(pode('indicadores_produtos') ? [{ rotulo: tr('Indicadores de produtos'), icone: 'bar-chart-outline', href: '/produtos/indicadores', ativoEm: ['/produtos/indicadores'] } satisfies Item] : []),
       ],
     },
     ...(usaOrdens ? [{
@@ -72,12 +72,14 @@ export function MenuLateral() {
     {
       rotulo: tr('Cadastros'), icone: 'albums-outline',
       itens: [
-        { rotulo: tr('Produtos'), icone: 'cube-outline', href: '/produtos', ativoEm: ['/produtos'] },
-        { rotulo: tr('Clientes'), icone: 'people-outline', href: '/clientes', ativoEm: ['/clientes', '/cliente'] },
-        { rotulo: tr('Tipos de produto'), icone: 'pricetag-outline', href: '/produtos/tipos', ativoEm: ['/produtos/tipos'] },
+        ...(pode('produtos') ? [{ rotulo: tr('Produtos'), icone: 'cube-outline', href: '/produtos', ativoEm: ['/produtos'] } satisfies Item] : []),
+        ...(pode('clientes') ? [{ rotulo: tr('Clientes'), icone: 'people-outline', href: '/clientes', ativoEm: ['/clientes', '/cliente'] } satisfies Item] : []),
+        ...(pode('fornecedores') ? [{ rotulo: tr('Fornecedores'), icone: 'business-outline', href: '/fornecedores', ativoEm: ['/fornecedores', '/fornecedor'] } satisfies Item] : []),
+        ...(pode('tipos') ? [{ rotulo: tr('Tipos de produto'), icone: 'pricetag-outline', href: '/produtos/tipos', ativoEm: ['/produtos/tipos'] } satisfies Item] : []),
       ],
     },
   ];
+  const grupos = todosOsGrupos.filter((g) => g.itens.length);
   const minhaEmpresa: Item = { rotulo: tr('Minha empresa'), icone: 'storefront-outline', href: '/loja', ativoEm: ['/loja'] };
   const cadastroAdmin: Grupo = {
     rotulo: tr('Cadastro admin'), icone: 'shield-checkmark-outline',
@@ -104,10 +106,16 @@ export function MenuLateral() {
   };
 
   // Atalhos de teclado do desktop
+  const podeVender = pode('vendas');
+  const podeClientes = pode('clientes');
+  const podeAgenda = pode('agenda');
   useEffect(() => {
     const doc = globalThis.document;
     if (!doc) return;
-    const ir: Record<string, Href> = { ...(usaOrdens && { F2: '/ordem/nova' }), F3: '/venda/nova', F4: '/cliente/novo', F6: '/agendamento/novo' };
+    const ir: Record<string, Href> = {
+      ...(usaOrdens && { F2: '/ordem/nova' }), ...(podeVender && { F3: '/venda/nova' }),
+      ...(podeClientes && { F4: '/cliente/novo' }), ...(podeAgenda && { F6: '/agendamento/novo' }),
+    };
     const tecla = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.altKey || e.metaKey || !ir[e.key]) return;
       e.preventDefault();
@@ -115,7 +123,11 @@ export function MenuLateral() {
     };
     doc.addEventListener('keydown', tecla);
     return () => doc.removeEventListener('keydown', tecla);
-  }, [usaOrdens]);
+  }, [usaOrdens, podeVender, podeClientes, podeAgenda]);
+
+  const atalhos = [
+    usaOrdens && tr('F2 nova OS'), podeVender && tr('F3 nova venda'), podeClientes && tr('F4 novo cliente'), podeAgenda && tr('F6 agendar'),
+  ].filter(Boolean);
 
   const confirmarSaida = () =>
     Alert.alert(tr('Sair da conta'), tr('Seus dados continuam salvos na nuvem.'), [
@@ -139,7 +151,7 @@ export function MenuLateral() {
       </View>
 
       <View style={st.rapidas}>
-        <BotaoRapido rotulo={tr('Nova venda')} icone="cart-outline" href="/venda/nova" ativo={caminho === '/venda/nova'} />
+        {podeVender && <BotaoRapido rotulo={tr('Nova venda')} icone="cart-outline" href="/venda/nova" ativo={caminho === '/venda/nova'} />}
         {usaOrdens && <BotaoRapido rotulo={tr('Nova OS')} icone="add" href="/ordem/nova" ativo={caminho === '/ordem/nova'} />}
       </View>
 
@@ -164,10 +176,8 @@ export function MenuLateral() {
             ativo={caminho.startsWith('/trocar-empresa')}
           />
         )}
-        <ItemMenu item={{ rotulo: tr('Configurações'), icone: 'settings-outline', href: '/ajustes', ativoEm: ['/ajustes', '/senha'] }} ativo={caminho.startsWith('/ajustes')} />
-        <Text style={st.atalhos}>
-          {usaOrdens ? tr('Atalhos: F2 nova OS · F3 nova venda · F4 novo cliente · F6 agendar') : tr('Atalhos: F3 nova venda · F4 novo cliente · F6 agendar')}
-        </Text>
+        <ItemMenu item={{ rotulo: tr('Configurações'), icone: 'settings-outline', href: '/ajustes', ativoEm: ['/ajustes', '/senha'] }} ativo={caminho.startsWith('/ajustes') || caminho === '/acessos'} />
+        {atalhos.length > 0 && <Text style={st.atalhos}>{tr('Atalhos: ')}{atalhos.join(' · ')}</Text>}
       </ScrollView>
 
       <View style={st.conta}>

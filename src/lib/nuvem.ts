@@ -5,7 +5,7 @@
 //  - o envio só do que mudou (comparando o estado antes e depois de cada alteração).
 import { supabase } from './supabase';
 import { ordenarTipos, TIPOS_PADRAO } from './tipos';
-import type { Agendamento, AppData, Cliente, DadosLoja, ModeloEtiqueta, OrdemServico, Produto, TipoProduto, Venda } from './types';
+import type { Agendamento, AppData, Cliente, DadosLoja, Fornecedor, ModeloEtiqueta, OrdemServico, Produto, TipoProduto, Venda } from './types';
 
 type Linha = Record<string, unknown>;
 
@@ -67,6 +67,16 @@ const agendamentoApp = (r: Linha): Agendamento => ({
 const tipoDb = (t: TipoProduto): Linha => ({ id: t.id, nome: t.nome, icone: t.icone });
 const tipoApp = (r: Linha): TipoProduto => ({ id: r.id as string, nome: r.nome as string, icone: r.icone as TipoProduto['icone'] });
 
+const fornecedorDb = (f: Fornecedor): Linha => ({
+  id: f.id, nome: f.nome, contato: f.contato, telefone: f.telefone, email: f.email, documento: f.documento,
+  endereco: f.endereco, notas: f.notas, foto: f.foto, criado_em: f.criadoEm,
+});
+const fornecedorApp = (r: Linha): Fornecedor => ({
+  id: r.id as string, nome: r.nome as string, contato: r.contato as string, telefone: r.telefone as string,
+  email: r.email as string, documento: r.documento as string, endereco: r.endereco as string, notas: r.notas as string,
+  foto: (r.foto as string) ?? null, criadoEm: r.criado_em as string,
+});
+
 const produtoDb = (p: Produto): Linha => ({
   id: p.id, nome: p.nome, categoria: p.categoria, marca: p.marca ?? '', sku: p.sku ?? '', custo: num(p.custo),
   preco: num(p.preco), estoque: Math.round(num(p.estoque)), estoque_minimo: Math.max(0, Math.round(num(p.estoqueMinimo))),
@@ -79,6 +89,8 @@ const produtoDb = (p: Produto): Linha => ({
   ...(p.foto !== undefined ? { foto: p.foto } : {}),
   ...(p.celular !== undefined ? { celular: p.celular } : {}),
   ...(p.produto3d !== undefined ? { produto_3d: !!p.produto3d } : {}),
+  // coluna criada pelo script 20261227_fornecedores.sql
+  ...(p.fornecedorId !== undefined ? { fornecedor_id: p.fornecedorId } : {}),
 });
 const produtoApp = (r: Linha): Produto => ({
   id: r.id as string, nome: r.nome as string, categoria: r.categoria as string, marca: r.marca as string,
@@ -90,6 +102,7 @@ const produtoApp = (r: Linha): Produto => ({
   foto: r.foto === undefined ? undefined : ((r.foto as string) ?? null),
   celular: r.celular === undefined ? undefined : ((r.celular as string) ?? ''),
   produto3d: r.produto_3d === undefined ? undefined : !!r.produto_3d,
+  fornecedorId: r.fornecedor_id === undefined ? undefined : ((r.fornecedor_id as string) ?? null),
 });
 
 const vendaDb = (v: Venda): Linha => ({
@@ -130,15 +143,17 @@ const lojaApp = (r: Linha): Partial<DadosLoja> => ({
   logo: (r.logo as string) ?? null, marcaDagua: r.marca_dagua as boolean, obsOrcamento: r.obs_orcamento as string,
   termoVenda: r.termo_venda as string,
   usaOrdens: r.usa_ordens === undefined ? undefined : !!r.usa_ordens,
+  bloqueios: r.bloqueios === undefined ? undefined : ((r.bloqueios as string[]) ?? []),
 });
 
 // Coleções do AppData e suas tabelas, na ordem certa para inserir (clientes antes das ordens etc.)
-type Colecao = 'clientes' | 'ordens' | 'agendamentos' | 'tipos' | 'produtos' | 'vendas';
+type Colecao = 'clientes' | 'ordens' | 'agendamentos' | 'tipos' | 'fornecedores' | 'produtos' | 'vendas';
 const TABELAS: { chave: Colecao; tabela: string; paraDb: (x: never) => Linha; paraApp: (r: Linha) => unknown }[] = [
   { chave: 'clientes', tabela: 'assistencia_clientes', paraDb: clienteDb as (x: never) => Linha, paraApp: clienteApp },
   { chave: 'ordens', tabela: 'assistencia_ordens', paraDb: ordemDb as (x: never) => Linha, paraApp: ordemApp },
   { chave: 'agendamentos', tabela: 'assistencia_agendamentos', paraDb: agendamentoDb as (x: never) => Linha, paraApp: agendamentoApp },
   { chave: 'tipos', tabela: 'assistencia_tipos', paraDb: tipoDb as (x: never) => Linha, paraApp: tipoApp },
+  { chave: 'fornecedores', tabela: 'assistencia_fornecedores', paraDb: fornecedorDb as (x: never) => Linha, paraApp: fornecedorApp },
   { chave: 'produtos', tabela: 'assistencia_produtos', paraDb: produtoDb as (x: never) => Linha, paraApp: produtoApp },
   { chave: 'vendas', tabela: 'assistencia_vendas', paraDb: vendaDb as (x: never) => Linha, paraApp: vendaApp },
 ];
@@ -156,9 +171,9 @@ async function lerTabela(tabela: string, ordem: string, asc = false): Promise<Li
   return todos;
 }
 
-// Colunas novas que podem ainda não existir (script 20261128_fichas.sql não rodado).
+// Colunas novas que podem ainda não existir (scripts 20261128_fichas.sql e 20261227_fornecedores.sql não rodados).
 // Se o banco reclamar de uma delas, grava o resto sem ela; o dado fica só no aparelho até rodar o script.
-const COLUNAS_NOVAS = ['ficha', 'foto', 'modelo', 'celular', 'produto_3d'];
+const COLUNAS_NOVAS = ['ficha', 'foto', 'modelo', 'celular', 'produto_3d', 'fornecedor_id'];
 const colunasAusentes = new Map<string, Set<string>>();
 const colunaAusente = (e: { code?: string; message?: string }) => {
   const m = e.code === 'PGRST204' ? /'(\w+)' column/.exec(e.message ?? '') : null;
@@ -168,8 +183,8 @@ const colunaAusente = (e: { code?: string; message?: string }) => {
 async function enviar(tabela: string, linhas: Linha[]) {
   const ausentes = colunasAusentes.get(tabela) ?? new Set<string>();
   colunasAusentes.set(tabela, ausentes);
-  // produtos levam a foto junto: partes menores para o envio não ficar pesado demais
-  for (const parte of pedacos(linhas, tabela === 'assistencia_produtos' ? 25 : 300)) {
+  // produtos e fornecedores levam a foto junto: partes menores para o envio não ficar pesado demais
+  for (const parte of pedacos(linhas, ['assistencia_produtos', 'assistencia_fornecedores'].includes(tabela) ? 25 : 300)) {
     const montar = () =>
       parte.map((l) => {
         const linha = Object.fromEntries(Object.entries(l).filter(([k]) => !ausentes.has(k)));
@@ -177,7 +192,7 @@ async function enviar(tabela: string, linhas: Linha[]) {
       });
     let { error } = await supabase.from(tabela).upsert(montar());
     for (let col = error && colunaAusente(error); col && !ausentes.has(col); col = error && colunaAusente(error)) {
-      console.warn(`[nuvem] ${tabela} sem a coluna "${col}" — rode supabase/migrations/20261128_fichas.sql`);
+      console.warn(`[nuvem] ${tabela} sem a coluna "${col}" — rode supabase/migrations/${col === 'fornecedor_id' || tabela === 'assistencia_fornecedores' ? '20261227_fornecedores' : '20261128_fichas'}.sql`);
       ausentes.add(col);
       ({ error } = await supabase.from(tabela).upsert(montar()));
     }
@@ -193,6 +208,19 @@ async function apagar(tabela: string, ids: string[]) {
 }
 
 // ---------- carga inicial ----------
+const tabelaNaoExiste = (e: unknown) => ['PGRST205', '42P01'].includes((e as { code?: string }).code ?? '');
+
+// null: não dá para cadastrar (script 20261227_fornecedores.sql não rodado)
+async function carregarFornecedores(): Promise<Fornecedor[] | null> {
+  try {
+    return (await lerTabela('assistencia_fornecedores', 'nome', true)).map(fornecedorApp);
+  } catch (e) {
+    if (!tabelaNaoExiste(e)) throw e;
+    console.warn('[nuvem] sem a tabela assistencia_fornecedores — rode supabase/migrations/20261227_fornecedores.sql');
+    return null;
+  }
+}
+
 // Tipos de produto da empresa. Na primeira vez (tabela vazia) cadastra os tipos padrão.
 // disponivel = false: não dá para cadastrar (script 20261223_tipos_de_produto.sql não rodado); valem os padrão.
 async function carregarTipos(): Promise<{ tipos: TipoProduto[]; disponivel: boolean }> {
@@ -200,8 +228,7 @@ async function carregarTipos(): Promise<{ tipos: TipoProduto[]; disponivel: bool
   try {
     linhas = await lerTabela('assistencia_tipos', 'nome', true);
   } catch (e) {
-    // PGRST205 / 42P01 = tabela não existe
-    if (!['PGRST205', '42P01'].includes((e as { code?: string }).code ?? '')) throw e;
+    if (!tabelaNaoExiste(e)) throw e;
     console.warn('[nuvem] sem a tabela assistencia_tipos — rode supabase/migrations/20261223_tipos_de_produto.sql');
     return { tipos: TIPOS_PADRAO, disponivel: false };
   }
@@ -211,13 +238,14 @@ async function carregarTipos(): Promise<{ tipos: TipoProduto[]; disponivel: bool
 }
 
 export async function carregarDaNuvem(): Promise<{
-  dados: AppData; tiposDisponiveis: boolean; modelos: ModeloEtiqueta[]; loja: Partial<DadosLoja> | null; usaOrdens: boolean | undefined;
+  dados: AppData; tiposDisponiveis: boolean; fornecedoresDisponiveis: boolean; modelos: ModeloEtiqueta[]; loja: Partial<DadosLoja> | null; usaOrdens: boolean | undefined; bloqueios: string[] | undefined;
 }> {
-  const [clientes, ordens, agendamentos, tipos, produtos, vendas, modelos, loja] = await Promise.all([
+  const [clientes, ordens, agendamentos, tipos, fornecedores, produtos, vendas, modelos, loja] = await Promise.all([
     lerTabela('assistencia_clientes', 'criado_em'),
     lerTabela('assistencia_ordens', 'numero'),
     lerTabela('assistencia_agendamentos', 'data', true),
     carregarTipos(),
+    carregarFornecedores(),
     lerTabela('assistencia_produtos', 'criado_em'),
     lerTabela('assistencia_vendas', 'numero'),
     lerTabela('assistencia_etiquetas', 'criado_em', true),
@@ -226,7 +254,9 @@ export async function carregarDaNuvem(): Promise<{
   if (loja.error) throw loja.error;
   const lojaLida = loja.data ? lojaApp(loja.data as Linha) : null;
   // empresa sem registro na loja: desligado, a não ser que a coluna ainda não exista
-  const usaOrdens = lojaLida ? lojaLida.usaOrdens : (await supabase.from('assistencia_loja').select('usa_ordens').limit(1)).error?.code === '42703' ? undefined : false;
+  const semColuna = async (coluna: string) => (await supabase.from('assistencia_loja').select(coluna).limit(1)).error?.code === '42703';
+  const usaOrdens = lojaLida ? lojaLida.usaOrdens : (await semColuna('usa_ordens')) ? undefined : false;
+  const bloqueios = lojaLida ? lojaLida.bloqueios : (await semColuna('bloqueios')) ? undefined : [];
   const os = ordens.map(ordemApp);
   const vs = vendas.map(vendaApp);
   return {
@@ -235,15 +265,18 @@ export async function carregarDaNuvem(): Promise<{
       ordens: os,
       agendamentos: agendamentos.map(agendamentoApp),
       tipos: ordenarTipos(tipos.tipos),
+      fornecedores: fornecedores ?? [],
       produtos: produtos.map(produtoApp),
       vendas: vs,
       proximoNumero: Math.max(0, ...os.map((o) => o.numero || 0)) + 1,
       proximaVenda: Math.max(0, ...vs.map((v) => v.numero || 0)) + 1,
     },
     tiposDisponiveis: tipos.disponivel,
+    fornecedoresDisponiveis: fornecedores !== null,
     modelos: modelos.map(modeloApp),
     loja: lojaLida,
     usaOrdens,
+    bloqueios,
   };
 }
 
@@ -287,6 +320,12 @@ export async function removerModeloDaNuvem(id: string) {
 }
 export async function salvarLojaNaNuvem(l: DadosLoja, ownerId: string) {
   const { error } = await supabase.from('assistencia_loja').upsert({ owner_id: donoAtual ?? ownerId, ...lojaDb(l) }, { onConflict: 'owner_id' });
+  if (error) throw error;
+}
+
+/** Funcionalidades bloqueadas para os usuários comuns da empresa aberta (o banco só aceita de administrador). */
+export async function salvarBloqueiosNaNuvem(bloqueios: string[], empresa: string) {
+  const { error } = await supabase.from('assistencia_loja').upsert({ owner_id: empresa, bloqueios }, { onConflict: 'owner_id' });
   if (error) throw error;
 }
 

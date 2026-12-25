@@ -9,6 +9,7 @@ import Login from '../components/Login';
 import { MenuLateral } from '../components/MenuLateral';
 import { useDesktop } from '../lib/desktop';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ComAcesso } from '../components/ComAcesso';
 import { EstadoConta } from '../components/EstadoConta';
 import { TrocarSenha } from '../components/TrocarSenha';
 import { TravaBiometria } from '../components/TravaBiometria';
@@ -149,7 +150,7 @@ function Carregamento() {
   const pilha = (
         <Stack
           // tema ou idioma mudou: redesenha as telas sem perder o histórico (as abas cuidam das próprias telas)
-          screenLayout={({ route, children }) => (route.name === '(tabs)' ? children : <Fragment key={versao}>{children}</Fragment>)}
+          screenLayout={({ route, children }) => (route.name === '(tabs)' ? children : <Fragment key={versao}><ComAcesso rota={route.name}>{children}</ComAcesso></Fragment>)}
           screenOptions={{
             headerStyle: { backgroundColor: colors.bg },
             headerTintColor: colors.primary,
@@ -170,6 +171,8 @@ function Carregamento() {
           <Stack.Screen name="cliente/[id]" options={{ title: tr('Cliente') }} />
           <Stack.Screen name="agendamento/novo" options={{ title: tr('Agendamento'), presentation: 'modal' }} />
           <Stack.Screen name="clientes" options={{ title: tr('Clientes') }} />
+          <Stack.Screen name="fornecedores" options={{ title: tr('Fornecedores') }} />
+          <Stack.Screen name="fornecedor/editar" options={{ title: tr('Fornecedor'), presentation: 'modal' }} />
           <Stack.Screen name="venda/nova" options={{ title: tr('Nova venda'), presentation: 'modal' }} />
           <Stack.Screen name="venda/[id]" options={{ title: tr('Venda') }} />
           <Stack.Screen name="produtos/editar" options={{ title: tr('Produto'), presentation: 'modal' }} />
@@ -186,6 +189,7 @@ function Carregamento() {
           <Stack.Screen name="usuarios/editar" options={{ title: tr('Usuário') }} />
           <Stack.Screen name="trocar-empresa" options={{ title: tr('Trocar de empresa') }} />
           <Stack.Screen name="empresas" options={{ title: tr('Empresas') }} />
+          <Stack.Screen name="acessos" options={{ title: tr('Controle de acessos') }} />
           <Stack.Screen name="senha" options={{ title: tr('Trocar senha'), presentation: 'modal' }} />
         </Stack>
   );

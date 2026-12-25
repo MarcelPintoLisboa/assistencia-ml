@@ -109,6 +109,23 @@ export interface Agendamento {
 }
 
 
+/** Fornecedor de produtos, cadastrado pela empresa (tabela assistencia_fornecedores) */
+export interface Fornecedor {
+  id: string;
+  nome: string;
+  /** Pessoa de contato */
+  contato: string;
+  telefone: string;
+  email: string;
+  /** CNPJ / CPF */
+  documento: string;
+  /** Foto ou logo da empresa (data URI) */
+  foto: string | null;
+  endereco: string;
+  notas: string;
+  criadoEm: string;
+}
+
 /** Tipo de produto, cadastrado pela empresa (tabela assistencia_tipos) */
 export interface TipoProduto {
   id: string;
@@ -144,6 +161,8 @@ export interface Produto {
   celular?: string;
   /** Produto 3D (impressão 3D) */
   produto3d?: boolean;
+  /** Id do Fornecedor. null = sem fornecedor; undefined = coluna ainda não existe na nuvem */
+  fornecedorId?: string | null;
 }
 
 /** Campos da "Ficha técnica de entrada" em papel. Nenhum é obrigatório. */
@@ -261,6 +280,7 @@ export interface AppData {
   ordens: OrdemServico[];
   agendamentos: Agendamento[];
   tipos: TipoProduto[];
+  fornecedores: Fornecedor[];
   produtos: Produto[];
   vendas: Venda[];
   proximoNumero: number;
@@ -289,4 +309,6 @@ export interface DadosLoja {
   termoVenda: string;
   /** A empresa usa ordens de serviço? undefined = coluna ainda não existe no banco (script 20261226): mostra, como antes */
   usaOrdens?: boolean;
+  /** Funcionalidades bloqueadas para usuários comuns (ver lib/acessos). undefined = coluna ainda não existe no banco (script 20261228) */
+  bloqueios?: string[];
 }

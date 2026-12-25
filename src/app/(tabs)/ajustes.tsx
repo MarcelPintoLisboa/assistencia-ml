@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import Constants from 'expo-constants';
 import { Image } from 'expo-image';
-import { router, useLocalSearchParams } from 'expo-router';
+import { type Href, router, useLocalSearchParams } from 'expo-router';
 import { type ComponentRef, useEffect, useRef } from 'react';
 import { AparenciaIdioma } from '../../components/AparenciaIdioma';
 import { ArteGamer } from '../../components/ArteGamer';
@@ -36,11 +36,27 @@ export default function Ajustes() {
   const insets = useSafeAreaInsets();
   const desktop = useDesktop();
   const m = desktop ? 28 : 16;
-  const { clientes, produtos, tipos, ordens, vendas, agendamentos, loja, ehAdmin, usaOrdens } = useDados();
+  const { clientes, produtos, tipos, fornecedores, ordens, vendas, agendamentos, loja, ehAdmin, usaOrdens, pode } = useDados();
   const { user, sair } = useAuth();
   const { equipeDisponivel, ehAdminGeral, empresa, empresas } = useConta();
   const abertas = ordens.filter((o) => !['entregue', 'cancelado'].includes(o.status)).length;
   const contarOs = (n: number) => (n === 1 ? tr('1 ordem') : tr('{0} ordens', n));
+
+  const menuVendas: ItemDoMenu[] = [
+    ...(pode('vendas') ? [
+      { icon: 'cart-outline', titulo: tr('Nova venda'), desc: tr('Vender produtos do estoque'), href: '/venda/nova' },
+      { icon: 'receipt-outline', titulo: tr('Vendas realizadas'), desc: tr('Consultar, imprimir e cancelar'), href: '/vendas' },
+    ] satisfies ItemDoMenu[] : []),
+    ...(ehAdmin ? [{ icon: 'stats-chart-outline', titulo: tr('Indicadores de vendas'), desc: tr('Faturamento, lucro e mais vendidos'), href: '/admin' } satisfies ItemDoMenu] : []),
+    ...(pode('indicadores_produtos') ? [{ icon: 'bar-chart-outline', titulo: tr('Indicadores de produtos'), desc: tr('Estoque, vendas e filtros por tipo, condição, marca…'), href: '/produtos/indicadores' } satisfies ItemDoMenu] : []),
+  ];
+  const cadastrados = (n: number) => tr('{0} cadastrados', n);
+  const menuCadastros: ItemDoMenu[] = [
+    ...(pode('produtos') ? [{ icon: 'cube-outline', titulo: tr('Produtos'), desc: cadastrados(produtos.filter((p) => !p.excluido).length), href: '/produtos' } satisfies ItemDoMenu] : []),
+    ...(pode('clientes') ? [{ icon: 'people-outline', titulo: tr('Clientes'), desc: cadastrados(clientes.length), href: '/clientes' } satisfies ItemDoMenu] : []),
+    ...(pode('fornecedores') ? [{ icon: 'business-outline', titulo: tr('Fornecedores'), desc: cadastrados(fornecedores.length), href: '/fornecedores' } satisfies ItemDoMenu] : []),
+    ...(pode('tipos') ? [{ icon: 'pricetag-outline', titulo: tr('Tipos de produto'), desc: cadastrados(tipos.length), href: '/produtos/tipos' } satisfies ItemDoMenu] : []),
+  ];
 
   // botão de contatos do Painel: abre esta tela já rolada até eles (contatos muda a cada toque)
   const { contatos } = useLocalSearchParams<{ contatos?: string }>();
@@ -85,15 +101,7 @@ export default function Ajustes() {
       {/* no computador estes atalhos ficam no menu lateral */}
       {!desktop && (
         <>
-          <Titulo>{tr('Vendas')}</Titulo>
-          <Card style={{ paddingVertical: 4 }}>
-            <ItemMenu icon="cart-outline" titulo={tr('Nova venda')} desc={tr('Vender produtos do estoque')} onPress={() => router.push('/venda/nova')} />
-            <ItemMenu icon="receipt-outline" titulo={tr('Vendas realizadas')} desc={tr('Consultar, imprimir e cancelar')} onPress={() => router.push('/vendas')} borda />
-            {ehAdmin && (
-              <ItemMenu icon="stats-chart-outline" titulo={tr('Indicadores de vendas')} desc={tr('Faturamento, lucro e mais vendidos')} onPress={() => router.push('/admin')} borda />
-            )}
-            <ItemMenu icon="bar-chart-outline" titulo={tr('Indicadores de produtos')} desc={tr('Estoque, vendas e filtros por tipo, condição, marca…')} onPress={() => router.push('/produtos/indicadores')} borda />
-          </Card>
+          <CartaoMenu titulo={tr('Vendas')} itens={menuVendas} />
 
           {usaOrdens && (
             <>
@@ -110,12 +118,7 @@ export default function Ajustes() {
             </>
           )}
 
-          <Titulo>{tr('Cadastros')}</Titulo>
-          <Card style={{ paddingVertical: 4 }}>
-            <ItemMenu icon="cube-outline" titulo={tr('Produtos')} desc={tr('{0} cadastrados', produtos.filter((p) => !p.excluido).length)} onPress={() => router.push('/produtos')} />
-            <ItemMenu icon="people-outline" titulo={tr('Clientes')} desc={tr('{0} cadastrados', clientes.length)} onPress={() => router.push('/clientes')} borda />
-            <ItemMenu icon="pricetag-outline" titulo={tr('Tipos de produto')} desc={tr('{0} cadastrados', tipos.length)} onPress={() => router.push('/produtos/tipos')} borda />
-          </Card>
+          <CartaoMenu titulo={tr('Cadastros')} itens={menuCadastros} />
 
           {ehAdmin && (
             <>
@@ -147,6 +150,16 @@ export default function Ajustes() {
         </>
       )}
 
+      {/* também no computador: só o administrador vê */}
+      {ehAdmin && (
+        <>
+          <Titulo>{tr('Controle de acessos')}</Titulo>
+          <Card style={{ paddingVertical: 4 }}>
+            <ItemMenu icon="lock-closed-outline" titulo={tr('Funções liberadas para os usuários')} desc={tr('Escolher o que quem não é administrador pode usar')} onPress={() => router.push('/acessos')} />
+          </Card>
+        </>
+      )}
+
       {!desktop && <AparenciaIdioma />}
 
       <View onLayout={(e) => { yContatos.current = e.nativeEvent.layout.y; irAosContatos(); }}>
@@ -174,10 +187,10 @@ export default function Ajustes() {
 
       <Titulo>{tr('Seus dados')}</Titulo>
       <Card style={{ flexDirection: 'row', justifyContent: 'space-around' }}>
-        <Num n={vendas.length} label={tr('Vendas')} />
+        {pode('vendas') && <Num n={vendas.length} label={tr('Vendas')} />}
         {usaOrdens && <Num n={ordens.length} label={tr('Ordens')} />}
-        <Num n={clientes.length} label={tr('Clientes')} />
-        <Num n={agendamentos.length} label={tr('Agendamentos')} />
+        {pode('clientes') && <Num n={clientes.length} label={tr('Clientes')} />}
+        {pode('agenda') && <Num n={agendamentos.length} label={tr('Agendamentos')} />}
       </Card>
 
       <Titulo>{tr('Lembretes')}</Titulo>
@@ -227,6 +240,23 @@ export default function Ajustes() {
         {tr('Versão ')}{Constants.expoConfig?.version ?? '1.0.0'}
       </Text>
     </ScrollView>
+  );
+}
+
+type ItemDoMenu = { icon: keyof typeof Ionicons.glyphMap; titulo: string; desc: string; href: Href };
+
+/** Título e cartão com os itens do assunto; sem nenhum item liberado, não aparece. */
+function CartaoMenu({ titulo, itens }: { titulo: string; itens: ItemDoMenu[] }) {
+  if (!itens.length) return null;
+  return (
+    <>
+      <Titulo>{titulo}</Titulo>
+      <Card style={{ paddingVertical: 4 }}>
+        {itens.map((i, n) => (
+          <ItemMenu key={i.titulo} icon={i.icon} titulo={i.titulo} desc={i.desc} onPress={() => router.push(i.href)} borda={n > 0} />
+        ))}
+      </Card>
+    </>
   );
 }
 

@@ -3,6 +3,7 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Alert, KeyboardAvoidingView, Platform, ScrollView, Switch, Text, View } from 'react-native';
 import { FichaEntradaForm, limparFicha } from '../../components/FichaEntradaForm';
+import { EscolhaFornecedor } from '../../components/EscolhaFornecedor';
 import { FaltaPreencher, useObrigatorios } from '../../components/Obrigatorios';
 import { Botao, Campo, Card, Chips, Rotulo } from '../../components/ui';
 import { fmtMoeda, parseMoeda } from '../../lib/format';
@@ -17,7 +18,7 @@ const valorTxt = (n: number | undefined) => (n ? fmtMoeda(n).replace('R$ ', '') 
 
 export default function EditarProduto() {
   const { id } = useLocalSearchParams<{ id?: string }>();
-  const { produtos, tipos, salvarProduto, removerProduto, ehAdmin, loja } = useDados();
+  const { produtos, tipos, salvarProduto, removerProduto, ehAdmin, loja, fornecedor, fornecedoresDisponiveis, pode } = useDados();
   const p = id ? produtos.find((x) => x.id === id) : undefined;
 
   const [nome, setNome] = useState(p?.nome ?? '');
@@ -37,6 +38,10 @@ export default function EditarProduto() {
   const [modelo, setModelo] = useState(p?.modelo ?? '');
   const [foto, setFoto] = useState<string | null>(p?.foto ?? null);
   const [celular, setCelular] = useState(p?.celular ?? '');
+
+  const usaFornecedor = fornecedoresDisponiveis && pode('fornecedores');
+  // fornecedor já excluído do cadastro conta como nenhum
+  const [fornecedorId, setFornecedorId] = useState<string | null>(fornecedor(p?.fornecedorId)?.id ?? null);
 
   const pegarFoto = async () => {
     try {
@@ -85,6 +90,7 @@ export default function EditarProduto() {
       ativo,
       // só envia quando marcado ou quando já existia (coluna nova)
       ...(produto3d || p?.produto3d !== undefined ? { produto3d } : {}),
+      ...(usaFornecedor ? { fornecedorId } : {}),
     });
     return salvo.id;
   };
@@ -144,9 +150,9 @@ export default function EditarProduto() {
           )}
           <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
             <Rotulo>{tr('Tipo')}</Rotulo>
-            <Text onPress={() => router.push('/produtos/tipos')} accessibilityRole="link" style={{ color: colors.primary, fontSize: 13, fontWeight: '600' }}>
+            {pode('tipos') && <Text onPress={() => router.push('/produtos/tipos')} accessibilityRole="link" style={{ color: colors.primary, fontSize: 13, fontWeight: '600' }}>
               {tr('+ Cadastrar tipo')}
-            </Text>
+            </Text>}
           </View>
           <Chips
             opcoes={tipos.map((t) => ({ value: t.id, label: t.nome }))}
@@ -178,6 +184,7 @@ export default function EditarProduto() {
             </View>
           </View>
           <Campo label={tr('SKU / código')} value={sku} onChangeText={setSku} autoCapitalize="characters" />
+          {usaFornecedor && <EscolhaFornecedor valor={fornecedorId} onChange={setFornecedorId} />}
           <Campo
             label={tr('Celular para contato (WhatsApp)')}
             value={celular}

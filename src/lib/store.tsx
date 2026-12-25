@@ -1,13 +1,14 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert } from 'react-native';
+import type { Funcionalidade } from './acessos';
 import { useAuth } from './auth';
 import { useConta } from './conta';
 import { acompanhar } from './empresaAtiva';
 import type { ArquivoProdutos } from './arquivoProdutos';
 import { itensSemEstoque } from './estoque';
 import {
-  carregarDaNuvem, definirDono, enviarDiferencas, enviarTudo, removerModeloDaNuvem, salvarLojaNaNuvem, salvarModeloNaNuvem,
+  carregarDaNuvem, definirDono, enviarDiferencas, enviarTudo, removerModeloDaNuvem, salvarBloqueiosNaNuvem, salvarLojaNaNuvem, salvarModeloNaNuvem,
 } from './nuvem';
 import { mensagemErro } from './supabase';
 import { fmtHora, STATUS, TIPO_AG, uid } from './format';
@@ -15,7 +16,7 @@ import { agendarAviso, cancelarAviso } from './notifications';
 import { LOJA_PADRAO } from './documentos';
 import { modeloPadrao } from './etiqueta';
 import { acharTipo, nomeComparavel, ordenarTipos } from './tipos';
-import type { Agendamento, AppData, Cliente, DadosLoja, ModeloEtiqueta, OrdemServico, Produto, StatusOS, TipoProduto, Venda } from './types';
+import type { Agendamento, AppData, Cliente, DadosLoja, Fornecedor, ModeloEtiqueta, OrdemServico, Produto, StatusOS, TipoProduto, Venda } from './types';
 import { tr } from './idioma';
 
 // Os dados ficam na base de dados (Supabase), separados por empresa. O DataProvider é recriado a cada troca de empresa.
@@ -26,7 +27,7 @@ const CHAVE_LOJA = '@assistencia-ml/loja-v1';
 // Continuam no aparelho: os ids dos avisos agendados neste aparelho (uma lista por empresa).
 const CHAVE_AVISOS = '@assistencia-ml/avisos-v1';
 const VAZIO: AppData = {
-  clientes: [], ordens: [], agendamentos: [], tipos: [], produtos: [], vendas: [], proximoNumero: 1, proximaVenda: 1,
+  clientes: [], ordens: [], agendamentos: [], tipos: [], fornecedores: [], produtos: [], vendas: [], proximoNumero: 1, proximaVenda: 1,
 };
 
 const LOJA_VAZIA: Partial<DadosLoja> = { slogan: '', endereco: '', telefone: '', email: '', instagram: '', documento: '' };
@@ -82,13 +83,19 @@ interface Ctx extends AppData {
   tipo: (id: string | undefined) => TipoProduto;
   salvarTipo: (t: Omit<TipoProduto, 'id'> & { id?: string }) => Promise<TipoProduto>;
   removerTipo: (id: string) => Promise<void>;
+  // Fornecedores
+  /** false = tabela de fornecedores ainda não criada na base (sem cadastro e sem escolha no produto) */
+  fornecedoresDisponiveis: boolean;
+  fornecedor: (id: string | null | undefined) => Fornecedor | undefined;
+  salvarFornecedor: (f: Omit<Fornecedor, 'id' | 'criadoEm'> & { id?: string }) => Promise<Fornecedor>;
+  removerFornecedor: (id: string) => Promise<void>;
   // Vendas / estoque
   salvarProduto: (p: Omit<Produto, 'id' | 'criadoEm'> & { id?: string }) => Promise<Produto>;
   removerProduto: (id: string) => Promise<void>;
   /** Exclui vários de uma vez (somente admin). Rejeita se não gravar. */
   removerProdutos: (ids: string[]) => Promise<void>;
-  /** Adiciona os produtos de um arquivo, com os tipos que faltarem. Rejeita se não gravar. */
-  importarProdutos: (a: Pick<ArquivoProdutos, 'tipos' | 'produtos'>) => Promise<void>;
+  /** Adiciona os produtos de um arquivo, com os tipos e fornecedores que faltarem. Rejeita se não gravar. */
+  importarProdutos: (a: Pick<ArquivoProdutos, 'tipos' | 'fornecedores' | 'produtos'>) => Promise<void>;
   registrarVenda: (v: Omit<Venda, 'id' | 'numero' | 'status'>) => Promise<Venda>;
   cancelarVenda: (id: string) => Promise<void>;
   // Etiquetas
@@ -98,10 +105,13 @@ interface Ctx extends AppData {
   // Loja (cabeçalho das fichas)
   loja: DadosLoja;
   salvarLoja: (l: DadosLoja) => Promise<void>;
-  /** A empresa usa ordens de serviço (o administrador liga em "Minha empresa"). false = as telas de OS não aparecem */
+  /** A empresa usa ordens de serviço (o administrador liga em "Minha empresa"). false = as telas de OS não aparecem (também quando estão bloqueadas para este usuário) */
   usaOrdens: boolean;
   /** Usuário logado é administrador (vem do cadastro da equipe) */
   ehAdmin: boolean;
+  /** A pessoa pode usar esta funcionalidade? Administrador pode tudo; os demais, o que não foi bloqueado em Controle de acessos */
+  pode: (f: Funcionalidade) => boolean;
+  salvarBloqueios: (bloqueios: string[]) => void;
 }
 
 const DataContext = createContext<Ctx | null>(null);
@@ -115,6 +125,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   const [loja, setLoja] = useState<DadosLoja>(LOJA_PADRAO);
   const [erroCarga, setErroCarga] = useState('');
   const [tiposDisponiveis, setTiposDisponiveis] = useState(false);
+  const [fornecedoresDisponiveis, setFornecedoresDisponiveis] = useState(false);
   const { user } = useAuth();
   const { dono, ehAdmin, empresas, recarregarConta } = useConta();
   const empresasRef = useRef(empresas);
@@ -149,11 +160,12 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       ref.current = d;
       setDados(d);
       setTiposDisponiveis(nuvem.tiposDisponiveis);
+      setFornecedoresDisponiveis(nuvem.fornecedoresDisponiveis);
       const m = nuvem.modelos.length ? nuvem.modelos : [modeloPadrao()];
       modelosRef.current = m;
       setModelos(m);
       // empresa sem dados cadastrados: não mostra o nome e os contatos de outra
-      setLoja({ ...LOJA_PADRAO, ...(nuvem.loja ?? (empresasRef.current.length ? { ...LOJA_VAZIA, nome: empresasRef.current.find((e) => e.id === dono)?.nome ?? '' } : {})), usaOrdens: nuvem.usaOrdens });
+      setLoja({ ...LOJA_PADRAO, ...(nuvem.loja ?? (empresasRef.current.length ? { ...LOJA_VAZIA, nome: empresasRef.current.find((e) => e.id === dono)?.nome ?? '' } : {})), usaOrdens: nuvem.usaOrdens, bloqueios: nuvem.bloqueios });
       setErroCarga('');
     } catch (e) {
       setErroCarga(mensagemErro(e));
@@ -250,6 +262,14 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       falhaAoSalvar(e);
     }
   };
+
+  const salvarBloqueios = (bloqueios: string[]) => {
+    if (!ehAdmin || !dono) return;
+    setLoja((l) => ({ ...l, bloqueios }));
+    enfileirar(() => salvarBloqueiosNaNuvem(bloqueios, dono));
+  };
+
+  const pode = (f: Funcionalidade) => ehAdmin || !loja.bloqueios?.includes(f);
 
   // Aplica a alteração na tela na hora e envia para a base só o que mudou.
   const gravar = useCallback((fn: (d: AppData) => AppData) => {
@@ -400,6 +420,30 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     gravar((d) => ({ ...d, tipos: d.tipos.filter((t) => t.id !== id) }));
   };
 
+  const salvarFornecedor: Ctx['salvarFornecedor'] = async (f) => {
+    const { fornecedores } = ref.current;
+    if (fornecedores.some((x) => x.id !== f.id && nomeComparavel(x.nome) === nomeComparavel(f.nome))) {
+      throw new Error(tr('Já existe um fornecedor "{0}".', f.nome));
+    }
+    const existente = f.id ? fornecedores.find((x) => x.id === f.id) : undefined;
+    const final: Fornecedor = existente
+      ? { ...existente, ...f, id: existente.id }
+      : { ...f, id: uid(), criadoEm: new Date().toISOString() };
+    gravar((d) => ({
+      ...d,
+      fornecedores: existente ? d.fornecedores.map((x) => (x.id === final.id ? final : x)) : [...d.fornecedores, final],
+    }));
+    return final;
+  };
+
+  // Só exclui fornecedor sem produtos (os produtos já excluídos não contam)
+  const removerFornecedor = async (id: string) => {
+    if (!ehAdmin) throw new Error(tr('Somente o administrador pode excluir fornecedores.'));
+    const qtd = ref.current.produtos.filter((p) => !p.excluido && p.fornecedorId === id).length;
+    if (qtd) throw new Error(tr('Este fornecedor está em {0} produto(s). Troque o fornecedor deles antes de excluir.', qtd));
+    gravar((d) => ({ ...d, fornecedores: d.fornecedores.filter((f) => f.id !== id) }));
+  };
+
   const salvarProduto: Ctx['salvarProduto'] = async (p) => {
     const existente = p.id ? ref.current.produtos.find((x) => x.id === p.id) : undefined;
     const final: Produto = existente
@@ -446,8 +490,21 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         return novo.id;
       };
       const agora = new Date().toISOString();
-      const novos: Produto[] = a.produtos.map((p) => ({ ...p, id: uid(), criadoEm: agora, categoria: tipoAqui(p.categoria) }));
-      return { ...d, tipos: tiposFinais.length > d.tipos.length ? ordenarTipos(tiposFinais) : d.tipos, produtos: [...novos, ...d.produtos] };
+      // idem para os fornecedores
+      const fornecedoresFinais = [...d.fornecedores];
+      const fornecedorAqui = (id: string | null | undefined) => {
+        const f = a.fornecedores.find((x) => x.id === id);
+        if (!f || !fornecedoresDisponiveis) return undefined;
+        const igual = fornecedoresFinais.find((x) => nomeComparavel(x.nome) === nomeComparavel(f.nome));
+        if (igual) return igual.id;
+        const novo = { ...f, id: uid(), criadoEm: agora };
+        fornecedoresFinais.push(novo);
+        return novo.id;
+      };
+      const novos: Produto[] = a.produtos.map((p) => ({
+        ...p, id: uid(), criadoEm: agora, categoria: tipoAqui(p.categoria), fornecedorId: fornecedorAqui(p.fornecedorId),
+      }));
+      return { ...d, fornecedores: fornecedoresFinais.length > d.fornecedores.length ? fornecedoresFinais : d.fornecedores, tipos: tiposFinais.length > d.tipos.length ? ordenarTipos(tiposFinais) : d.tipos, produtos: [...novos, ...d.produtos] };
     });
   };
 
@@ -503,6 +560,10 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       tipo: (id) => acharTipo(dados.tipos, id),
       salvarTipo,
       removerTipo,
+      fornecedoresDisponiveis,
+      fornecedor: (id) => (id ? dados.fornecedores.find((f) => f.id === id) : undefined),
+      salvarFornecedor,
+      removerFornecedor,
       salvarProduto,
       removerProduto,
       removerProdutos,
@@ -514,11 +575,13 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       removerModelo,
       loja,
       salvarLoja,
-      usaOrdens: loja.usaOrdens !== false,
+      usaOrdens: loja.usaOrdens !== false && pode('ordens'),
+      pode,
+      salvarBloqueios,
       ehAdmin,
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [dados, carregado, erroCarga, tiposDisponiveis, modelos, ehAdmin, loja],
+    [dados, carregado, erroCarga, tiposDisponiveis, fornecedoresDisponiveis, modelos, ehAdmin, loja],
   );
 
   return <DataContext.Provider value={valor}>{children}</DataContext.Provider>;

@@ -23,7 +23,7 @@ export default function Produtos() {
   const g = useGrade();
   const desktop = useDesktop();
   const deitado = useDeitado();
-  const { produtos: todos, tipos, tipo, ehAdmin, loja, removerProdutos, importarProdutos } = useDados();
+  const { produtos: todos, tipos, tipo, fornecedores, fornecedor, ehAdmin, loja, removerProdutos, importarProdutos, pode } = useDados();
   const { empresa } = useConta();
   const nomeEmpresa = loja.nome || empresa;
   // produtos excluídos (exclusão lógica) não aparecem
@@ -32,6 +32,11 @@ export default function Produtos() {
   const [busca, setBusca] = useState('');
   const [filtro, setFiltro] = useState<Filtro>('todos');
   const [condicao, setCondicao] = useState<'todas' | 'novo' | 'usado'>('todas');
+  /** 'todos', 'sem' (sem fornecedor) ou o id de um fornecedor */
+  const [filtroFornecedor, setFiltroFornecedor] = useState('todos');
+  const filtraFornecedor = pode('fornecedores') && fornecedores.length > 0;
+  // fornecedor excluído enquanto estava escolhido: volta a mostrar todos
+  const fornecedorAtivo = filtraFornecedor && (filtroFornecedor === 'sem' || fornecedor(filtroFornecedor)) ? filtroFornecedor : 'todos';
   const novos = produtos.filter((p) => !p.usado).length;
   /** ids escolhidos para exportar; null = fora do modo de escolha */
   const [marcados, setMarcados] = useState<Set<string> | null>(null);
@@ -42,9 +47,10 @@ export default function Produtos() {
     return produtos
       .filter((p) => (filtro === 'todos' ? true : filtro === 'baixo' ? p.estoque <= p.estoqueMinimo : filtro === '3d' ? !!p.produto3d : p.categoria === filtro))
       .filter((p) => condicao === 'todas' || (condicao === 'usado' ? p.usado : !p.usado))
-      .filter((p) => !q || `${p.nome} ${p.marca} ${p.modelo ?? ''} ${p.sku}`.toLowerCase().includes(q))
+      .filter((p) => fornecedorAtivo === 'todos' || (fornecedor(p.fornecedorId)?.id ?? 'sem') === fornecedorAtivo)
+      .filter((p) => !q || `${p.nome} ${p.marca} ${p.modelo ?? ''} ${p.sku} ${fornecedor(p.fornecedorId)?.nome ?? ''}`.toLowerCase().includes(q))
       .sort((a, b) => a.nome.localeCompare(b.nome));
-  }, [produtos, busca, filtro, condicao]);
+  }, [produtos, busca, filtro, condicao, fornecedor, fornecedorAtivo]);
 
   const alternar = (id: string) => {
     toque();
@@ -82,7 +88,7 @@ export default function Produtos() {
     setOcupado(tr('Exportando…'));
     let salvou = false;
     try {
-      salvou = await salvarJson(nomeDoArquivo(nomeEmpresa), montarArquivo(escolhidos, tipos, nomeEmpresa, ehAdmin));
+      salvou = await salvarJson(nomeDoArquivo(nomeEmpresa), montarArquivo(escolhidos, tipos, pode('fornecedores') ? fornecedores : [], nomeEmpresa, ehAdmin));
     } catch (e) {
       Alert.alert(tr('Não foi possível exportar'), mensagemErro(e));
     } finally {
@@ -105,7 +111,7 @@ export default function Produtos() {
   const adicionar = async (a: ArquivoProdutos, itens: ArquivoProdutos['produtos']) => {
     setOcupado(tr('Adicionando…'));
     try {
-      await importarProdutos({ tipos: a.tipos, produtos: itens });
+      await importarProdutos({ tipos: a.tipos, fornecedores: a.fornecedores, produtos: itens });
       Alert.alert(tr('Produtos adicionados'), tr('{0} produto(s) adicionado(s) em {1}.', itens.length, nomeEmpresa));
     } catch (e) {
       Alert.alert(tr('Não foi possível adicionar tudo'), `${mensagemErro(e)}\n\n${tr('Confira a lista antes de importar de novo.')}`);
@@ -155,9 +161,9 @@ export default function Produtos() {
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             {/* celular deitado: resumo na mesma linha dos botões, para sobrar altura para a lista */}
             {deitado && <View style={{ flex: 1 }}>{resumo}</View>}
-            <Atalho icone="share-outline" label={tr('Exportar')} justo={deitado} ativo={!!marcados} onPress={() => setMarcados(marcados ? null : new Set())} />
-            <Atalho icone="download-outline" label={tr('Importar')} justo={deitado} onPress={importar} />
-            <Atalho icone="bar-chart-outline" label={tr('Indicadores')} justo={deitado} onPress={() => router.push('/produtos/indicadores')} />
+            {pode('arquivo_produtos') && <Atalho icone="share-outline" label={tr('Exportar')} justo={deitado} ativo={!!marcados} onPress={() => setMarcados(marcados ? null : new Set())} />}
+            {pode('arquivo_produtos') && <Atalho icone="download-outline" label={tr('Importar')} justo={deitado} onPress={importar} />}
+            {pode('indicadores_produtos') && <Atalho icone="bar-chart-outline" label={tr('Indicadores')} justo={deitado} onPress={() => router.push('/produtos/indicadores')} />}
           </View>
           {!!marcados && (
             <View style={st.escolha}>
@@ -170,7 +176,7 @@ export default function Produtos() {
             </View>
           )}
         </View>
-        <Busca value={busca} onChangeText={setBusca} placeholder={tr('Buscar produto, marca ou SKU')} />
+        <Busca value={busca} onChangeText={setBusca} placeholder={tr('Buscar produto, marca, SKU ou fornecedor')} />
       </View>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0, flexShrink: 0 }} contentContainerStyle={[{ paddingTop: 12 }, g.conteudo]}>
         <Chips<Filtro>
@@ -184,6 +190,19 @@ export default function Produtos() {
           onChange={setFiltro}
         />
       </ScrollView>
+      {filtraFornecedor && (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0, flexShrink: 0 }} contentContainerStyle={g.conteudo}>
+          <Chips
+            opcoes={[
+              { value: 'todos', label: tr('Todos os fornecedores') },
+              ...[...fornecedores].sort((a, b) => a.nome.localeCompare(b.nome)).map((f) => ({ value: f.id, label: f.nome })),
+              { value: 'sem', label: tr('Sem fornecedor') },
+            ]}
+            valor={fornecedorAtivo}
+            onChange={setFiltroFornecedor}
+          />
+        </ScrollView>
+      )}
       <View style={g.conteudo}>
         <Chips<'todas' | 'novo' | 'usado'>
           opcoes={[
@@ -258,7 +277,7 @@ export default function Produtos() {
           );
         }}
         ListEmptyComponent={
-          <Vazio icon="cube-outline" texto={tr('Nenhum produto cadastrado.')}>
+          <Vazio icon="cube-outline" texto={produtos.length ? tr('Nenhum produto encontrado.') : tr('Nenhum produto cadastrado.')}>
             <Botao label={tr('Cadastrar produto')} icon="add" onPress={() => router.push('/produtos/editar')} />
           </Vazio>
         }

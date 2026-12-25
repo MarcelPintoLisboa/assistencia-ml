@@ -3,6 +3,7 @@ import type { ColorValue } from 'react-native';
 import { Fragment } from 'react';
 import { Tabs } from 'expo-router/tabs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ComAcesso } from '../../components/ComAcesso';
 import { useDeitado, useDesktop } from '../../lib/desktop';
 import { usePreferencias } from '../../lib/preferencias';
 import { useDados } from '../../lib/store';
@@ -17,7 +18,7 @@ const icone = (nome: IconName, ativo: IconName) =>
   };
 
 export default function TabsLayout() {
-  const { agendamentos, usaOrdens } = useDados();
+  const { agendamentos, usaOrdens, pode } = useDados();
   const { versao } = usePreferencias();
   const desktop = useDesktop();
   const deitado = useDeitado();
@@ -28,7 +29,7 @@ export default function TabsLayout() {
   return (
     <Tabs
       // tema ou idioma mudou: redesenha as telas sem sair da aba atual
-      screenLayout={({ children }) => <Fragment key={versao}>{children}</Fragment>}
+      screenLayout={({ route, children }) => <Fragment key={versao}><ComAcesso rota={route.name}>{children}</ComAcesso></Fragment>}
       screenOptions={{
         headerShown: false,
         tabBarActiveTintColor: colors.primary,
@@ -42,15 +43,16 @@ export default function TabsLayout() {
       }}
     >
       <Tabs.Screen name="index" options={{ title: tr('Painel'), tabBarIcon: icone('speedometer-outline', 'speedometer') }} />
-      <Tabs.Screen name="vendas" options={{ title: tr('Vendas'), tabBarIcon: icone('cart-outline', 'cart') }} />
-      <Tabs.Screen name="produtos" options={{ title: tr('Produtos'), tabBarIcon: icone('cube-outline', 'cube') }} />
       {/* sem href a aba não aparece */}
+      <Tabs.Screen name="vendas" options={{ title: tr('Vendas'), tabBarIcon: icone('cart-outline', 'cart'), ...(!pode('vendas') && { href: null }) }} />
+      <Tabs.Screen name="produtos" options={{ title: tr('Produtos'), tabBarIcon: icone('cube-outline', 'cube'), ...(!pode('produtos') && { href: null }) }} />
       <Tabs.Screen name="ordens" options={{ title: tr('Ordens'), tabBarIcon: icone('construct-outline', 'construct'), ...(!usaOrdens && { href: null }) }} />
       <Tabs.Screen
         name="agenda"
         options={{
           title: tr('Agenda'),
           tabBarIcon: icone('calendar-outline', 'calendar'),
+          ...(!pode('agenda') && { href: null }),
           tabBarBadge: pendentesHoje || undefined,
           tabBarBadgeStyle: { backgroundColor: colors.primary, color: colors.bg, fontWeight: '800' },
         }}
