@@ -10,9 +10,9 @@ import type { TipoProduto } from '../../lib/types';
 import { colors, criarEstilos, radius } from '../../theme';
 import { tr } from '../../lib/idioma';
 
-/** Cadastro dos tipos de produto. Todos cadastram e alteram; só o administrador exclui. */
+/** Cadastro dos tipos de produto. Abre com a permissão de cadastrar; excluir é outra. */
 export default function TiposDeProduto() {
-  const { tipos, tiposDisponiveis, produtos, salvarTipo, removerTipo, ehAdmin } = useDados();
+  const { tipos, tiposDisponiveis, produtos, salvarTipo, removerTipo, pode } = useDados();
   const rolagem = useRef<ComponentRef<typeof ScrollView>>(null);
   const [editando, setEditando] = useState<string | undefined>();
   const [nome, setNome] = useState('');
@@ -128,7 +128,7 @@ export default function TiposDeProduto() {
                     <Ionicons name="create-outline" size={20} color={colors.primary} />
                   </Pressable>
                 )}
-                {tiposDisponiveis && ehAdmin && (
+                {tiposDisponiveis && pode('tipos.excluir') && (
                   <Pressable onPress={() => excluir(t)} hitSlop={8} style={st.acao} accessibilityLabel={tr('Excluir {0}', t.nome)}>
                     <Ionicons name="trash-outline" size={20} color={colors.critical} />
                   </Pressable>

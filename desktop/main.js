@@ -41,7 +41,7 @@ function criarJanela() {
     height: 860,
     minWidth: 380,
     minHeight: 600,
-    backgroundColor: '#050B1A',
+    backgroundColor: '#F3F6FD',
     title: 'Assistência ML',
     icon: path.join(__dirname, 'build', 'icon.png'),
     autoHideMenuBar: true,

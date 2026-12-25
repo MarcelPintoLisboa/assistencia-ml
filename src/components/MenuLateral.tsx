@@ -36,7 +36,7 @@ export function MenuLateral() {
   const criando = caminho === '/ordem/nova' || caminho === '/venda/nova';
   const { sair } = useAuth();
   const { ehAdmin, ehAdminGeral, email, empresas } = useConta();
-  const { loja, agendamentos, ordens, usaOrdens, pode } = useDados();
+  const { loja, agendamentos, ordens, usaOrdens, pode, nomeNivel } = useDados();
 
   const hoje = new Date().toDateString();
   const agendaHoje = agendamentos.filter((a) => !a.concluido && new Date(a.data).toDateString() === hoje).length;
@@ -48,15 +48,15 @@ export function MenuLateral() {
   });
   const principais: Item[] = [
     { rotulo: tr('Painel'), icone: 'speedometer-outline', href: '/', ativoEm: ['/'] },
-    ...(pode('agenda') ? [{ rotulo: tr('Agenda'), icone: 'calendar-outline', href: '/agenda', ativoEm: ['/agenda', '/agendamento'], badge: agendaHoje } satisfies Item] : []),
+    ...(pode('agenda.ver') ? [{ rotulo: tr('Agenda'), icone: 'calendar-outline', href: '/agenda', ativoEm: ['/agenda', '/agendamento'], badge: agendaHoje } satisfies Item] : []),
   ];
   const todosOsGrupos: Grupo[] = [
     {
       rotulo: tr('Vendas'), icone: 'cart-outline',
       itens: [
-        ...(pode('vendas') ? [{ rotulo: tr('Vendas realizadas'), icone: 'receipt-outline', href: '/vendas', ativoEm: ['/vendas', '/venda'] } satisfies Item] : []),
-        ...(ehAdmin ? [{ rotulo: tr('Indicadores de vendas'), icone: 'stats-chart-outline', href: '/admin', ativoEm: ['/admin'] } satisfies Item] : []),
-        ...(pode('indicadores_produtos') ? [{ rotulo: tr('Indicadores de produtos'), icone: 'bar-chart-outline', href: '/produtos/indicadores', ativoEm: ['/produtos/indicadores'] } satisfies Item] : []),
+        ...(pode('vendas.ver') ? [{ rotulo: tr('Vendas realizadas'), icone: 'receipt-outline', href: '/vendas', ativoEm: ['/vendas', '/venda'] } satisfies Item] : []),
+        ...(pode('vendas.indicadores') ? [{ rotulo: tr('Indicadores de vendas'), icone: 'stats-chart-outline', href: '/admin', ativoEm: ['/admin'] } satisfies Item] : []),
+        ...(pode('produtos.indicadores') ? [{ rotulo: tr('Indicadores de produtos'), icone: 'bar-chart-outline', href: '/produtos/indicadores', ativoEm: ['/produtos/indicadores'] } satisfies Item] : []),
       ],
     },
     ...(usaOrdens ? [{
@@ -66,16 +66,17 @@ export function MenuLateral() {
         ordensCom(tr('Atrasadas'), 'alert-circle-outline', 'atrasadas', atrasadas),
         ordensCom(tr('Prontas'), 'checkmark-done-outline', 'pronto', prontas),
         ordensCom(tr('Todas as ordens'), 'list-outline', 'todas'),
-        ...(ehAdmin ? [{ rotulo: tr('Modelos de etiqueta'), icone: 'pricetags-outline', href: '/etiquetas', ativoEm: ['/etiquetas', '/etiqueta'] } satisfies Item] : []),
+        ...(pode('ordens.etiquetas') ? [{ rotulo: tr('Modelos de etiqueta'), icone: 'pricetags-outline', href: '/etiquetas', ativoEm: ['/etiquetas', '/etiqueta'] } satisfies Item] : []),
       ],
     } satisfies Grupo] : []),
     {
       rotulo: tr('Cadastros'), icone: 'albums-outline',
       itens: [
-        ...(pode('produtos') ? [{ rotulo: tr('Produtos'), icone: 'cube-outline', href: '/produtos', ativoEm: ['/produtos'] } satisfies Item] : []),
-        ...(pode('clientes') ? [{ rotulo: tr('Clientes'), icone: 'people-outline', href: '/clientes', ativoEm: ['/clientes', '/cliente'] } satisfies Item] : []),
-        ...(pode('fornecedores') ? [{ rotulo: tr('Fornecedores'), icone: 'business-outline', href: '/fornecedores', ativoEm: ['/fornecedores', '/fornecedor'] } satisfies Item] : []),
-        ...(pode('tipos') ? [{ rotulo: tr('Tipos de produto'), icone: 'pricetag-outline', href: '/produtos/tipos', ativoEm: ['/produtos/tipos'] } satisfies Item] : []),
+        ...(pode('produtos.ver') ? [{ rotulo: tr('Produtos'), icone: 'cube-outline', href: '/produtos', ativoEm: ['/produtos'] } satisfies Item] : []),
+        ...(pode('clientes.ver') ? [{ rotulo: tr('Clientes'), icone: 'people-outline', href: '/clientes', ativoEm: ['/clientes', '/cliente'] } satisfies Item] : []),
+        ...(pode('fornecedores.ver') ? [{ rotulo: tr('Fornecedores'), icone: 'business-outline', href: '/fornecedores', ativoEm: ['/fornecedores', '/fornecedor'] } satisfies Item] : []),
+        ...(pode('tipos.editar') ? [{ rotulo: tr('Tipos de produto'), icone: 'pricetag-outline', href: '/produtos/tipos', ativoEm: ['/produtos/tipos'] } satisfies Item] : []),
+        ...(ehAdmin ? [{ rotulo: tr('Impostos'), icone: 'calculator-outline', href: '/impostos', ativoEm: ['/impostos'] } satisfies Item] : []),
       ],
     },
   ];
@@ -85,6 +86,7 @@ export function MenuLateral() {
     rotulo: tr('Cadastro admin'), icone: 'shield-checkmark-outline',
     itens: [
       { rotulo: tr('Usuários'), icone: 'person-add-outline', href: '/usuarios', ativoEm: ['/usuarios'] },
+      { rotulo: tr('Níveis de acesso'), icone: 'key-outline', href: '/acessos', ativoEm: ['/acessos'] },
       ...(ehAdminGeral ? [{ rotulo: tr('Empresas'), icone: 'business-outline', href: '/empresas', ativoEm: ['/empresas'] } satisfies Item] : []),
     ],
   };
@@ -106,14 +108,15 @@ export function MenuLateral() {
   };
 
   // Atalhos de teclado do desktop
-  const podeVender = pode('vendas');
-  const podeClientes = pode('clientes');
-  const podeAgenda = pode('agenda');
+  const podeVender = pode('vendas.registrar');
+  const podeOs = usaOrdens && pode('ordens.editar');
+  const podeClientes = pode('clientes.editar');
+  const podeAgenda = pode('agenda.editar');
   useEffect(() => {
     const doc = globalThis.document;
     if (!doc) return;
     const ir: Record<string, Href> = {
-      ...(usaOrdens && { F2: '/ordem/nova' }), ...(podeVender && { F3: '/venda/nova' }),
+      ...(podeOs && { F2: '/ordem/nova' }), ...(podeVender && { F3: '/venda/nova' }),
       ...(podeClientes && { F4: '/cliente/novo' }), ...(podeAgenda && { F6: '/agendamento/novo' }),
     };
     const tecla = (e: KeyboardEvent) => {
@@ -123,10 +126,10 @@ export function MenuLateral() {
     };
     doc.addEventListener('keydown', tecla);
     return () => doc.removeEventListener('keydown', tecla);
-  }, [usaOrdens, podeVender, podeClientes, podeAgenda]);
+  }, [podeOs, podeVender, podeClientes, podeAgenda]);
 
   const atalhos = [
-    usaOrdens && tr('F2 nova OS'), podeVender && tr('F3 nova venda'), podeClientes && tr('F4 novo cliente'), podeAgenda && tr('F6 agendar'),
+    podeOs && tr('F2 nova OS'), podeVender && tr('F3 nova venda'), podeClientes && tr('F4 novo cliente'), podeAgenda && tr('F6 agendar'),
   ].filter(Boolean);
 
   const confirmarSaida = () =>
@@ -152,7 +155,7 @@ export function MenuLateral() {
 
       <View style={st.rapidas}>
         {podeVender && <BotaoRapido rotulo={tr('Nova venda')} icone="cart-outline" href="/venda/nova" ativo={caminho === '/venda/nova'} />}
-        {usaOrdens && <BotaoRapido rotulo={tr('Nova OS')} icone="add" href="/ordem/nova" ativo={caminho === '/ordem/nova'} />}
+        {podeOs && <BotaoRapido rotulo={tr('Nova OS')} icone="add" href="/ordem/nova" ativo={caminho === '/ordem/nova'} />}
       </View>
 
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 12 }}>
@@ -187,7 +190,7 @@ export function MenuLateral() {
         <View style={{ flex: 1 }}>
           <Text style={st.email} numberOfLines={1}>{email}</Text>
           <Text style={st.papel}>
-            {ehAdminGeral ? tr('Administrador geral') : ehAdmin ? tr('Administrador') : tr('Usuário')} · v{Constants.expoConfig?.version}
+            {ehAdminGeral ? tr('Administrador geral') : ehAdmin ? tr('Administrador') : nomeNivel || tr('Usuário')} · v{Constants.expoConfig?.version}
           </Text>
         </View>
         <Pressable onPress={confirmarSaida} hitSlop={8} accessibilityLabel={tr('Sair')}>

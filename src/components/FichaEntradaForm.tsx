@@ -4,6 +4,7 @@ import { Pressable, Text, View } from 'react-native';
 import { limparObjeto, MODELOS_CONSOLE, VERSOES_CONSOLE } from '../lib/fichas';
 import type { FichaEntrada } from '../lib/types';
 import { colors } from '../theme';
+import { CampoDocumento } from './CampoDocumento';
 import { CampoData } from './CampoData';
 import { Campo, Card, ChipsMulti, Escolha, Rotulo } from './ui';
 import { tr } from '../lib/idioma';
@@ -44,8 +45,10 @@ export const limparFicha = (f: FichaEntrada) => limparObjeto(f);
 export const simNao = (b: boolean | undefined) => (b === undefined ? undefined : b ? 'sim' : 'nao');
 export const deSimNao = (v: 'sim' | 'nao' | undefined) => (v === undefined ? undefined : v === 'sim');
 
-export function FichaEntradaForm({ ficha, onChange, abertaInicial }: { ficha: FichaEntrada; onChange: (f: FichaEntrada) => void; abertaInicial: boolean }) {
-  const [aberta, setAberta] = useState(abertaInicial);
+export function FichaEntradaForm({ ficha, onChange, abertaInicial, erroDocumento }: { ficha: FichaEntrada; onChange: (f: FichaEntrada) => void; abertaInicial: boolean; erroDocumento?: string }) {
+  const [abriu, setAberta] = useState(abertaInicial);
+  // com erro no documento a ficha fica aberta, para o aviso aparecer
+  const aberta = abriu || !!erroDocumento;
   const set = <K extends keyof FichaEntrada>(k: K, v: FichaEntrada[K]) => onChange({ ...ficha, [k]: v });
   const preenchidos = limparFicha(ficha) ? Object.keys(limparFicha(ficha)!).length : 0;
 
@@ -79,7 +82,7 @@ export function FichaEntradaForm({ ficha, onChange, abertaInicial }: { ficha: Fi
           <Campo label={tr('Endereço')} value={ficha.endereco ?? ''} onChangeText={(t) => set('endereco', t)} />
           <View style={{ flexDirection: 'row', gap: 10 }}>
             <View style={{ flex: 1 }}>
-              <Campo label={tr('RG ou CPF')} value={ficha.documento ?? ''} onChangeText={(t) => set('documento', t)} />
+              <CampoDocumento label={tr('CPF / CNPJ')} valor={ficha.documento ?? ''} onChange={(t) => set('documento', t)} erro={erroDocumento} />
             </View>
             <View style={{ flex: 1 }}>
               <Campo label={tr('Telefone')} value={ficha.telefone ?? ''} onChangeText={(t) => set('telefone', t)} keyboardType="phone-pad" />

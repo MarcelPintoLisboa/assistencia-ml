@@ -3,7 +3,8 @@ import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-native';
 import { Badge, Botao, Card, Titulo } from '../../components/ui';
-import { listarMembros, useConta } from '../../lib/conta';
+import { listarMembros, listarNiveis, useConta } from '../../lib/conta';
+import type { Nivel } from '../../lib/acessos';
 import { mensagemErro } from '../../lib/supabase';
 import type { Membro } from '../../lib/types';
 import { colors, criarEstilos, radius } from '../../theme';
@@ -16,13 +17,15 @@ export default function Usuarios() {
   const empresa = params.empresa || dono;
   const nomeEmpresa = empresa === dono ? nomeMinhaEmpresa : params.nome ?? '';
   const [lista, setLista] = useState<Membro[] | null>(null);
+  const [niveis, setNiveis] = useState<Nivel[]>([]);
   const [erro, setErro] = useState('');
 
   const carregar = useCallback(() => {
     if (!empresa) return;
-    listarMembros(empresa)
-      .then((l) => {
+    Promise.all([listarMembros(empresa), listarNiveis()])
+      .then(([l, n]) => {
         setLista(l);
+        setNiveis(n?.filter((x) => x.empresa === empresa) ?? []);
         setErro('');
       })
       .catch((e) => setErro(mensagemErro(e)));
@@ -49,6 +52,8 @@ export default function Usuarios() {
           onPress={() => router.push({ pathname: '/usuarios/novo', params: { empresa: empresa ?? '', admin: lista?.length === 0 ? '1' : '' } })}
         />
 
+        {empresa === dono && <Botao label={tr('Níveis de acesso')} variante="secundario" icon="key-outline" onPress={() => router.push('/acessos')} style={{ marginTop: 10 }} />}
+
         <Titulo>{tr('Usuários da empresa')}</Titulo>
         {!!erro && (
           <Card style={{ borderColor: colors.warning }}>
@@ -67,20 +72,20 @@ export default function Usuarios() {
               <Pressable key={m.id} onPress={() => router.push({ pathname: '/usuarios/editar', params: { email: m.email, empresa: empresa ?? '' } })}
                 accessibilityRole="button"
                 style={({ pressed }) => [k > 0 && st.borda, pressed && { opacity: 0.7 }]}>
-                <Linha m={m} voce={m.email === email} />
+                <Linha m={m} nivel={niveis.find((n) => n.id === m.nivel)?.nome ?? tr('Usuário')} voce={m.email === email} />
               </Pressable>
             ))}
           </Card>
         )}
         <Text style={st.nota}>
-          {tr('Toque em um usuário para escolher as empresas dele, trocar a permissão, gerar nova senha ou remover o acesso. Administradores fazem tudo no app; usuários não veem custos e indicadores, não excluem produtos, não cancelam vendas e não alteram a empresa.')}
+          {tr('Toque em um usuário para escolher as empresas e o nível de acesso dele, gerar nova senha ou remover o acesso. Administradores fazem tudo no app; os outros, o que o nível deles permite.')}
         </Text>
       </ScrollView>
     </>
   );
 }
 
-function Linha({ m, voce }: { m: Membro; voce: boolean }) {
+function Linha({ m, nivel, voce }: { m: Membro; nivel: string; voce: boolean }) {
   const { nome, email, admin, ativo, trocarSenha } = m;
   return (
     <View style={st.linha}>
@@ -94,7 +99,7 @@ function Linha({ m, voce }: { m: Membro; voce: boolean }) {
         </Text>
         {!!nome && <Text style={{ color: colors.textSec, fontSize: 12 }} numberOfLines={1}>{email}</Text>}
         <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}>
-          <Badge label={admin ? tr('Administrador') : tr('Usuário')} color={admin ? colors.primary : colors.textSec} />
+          <Badge label={admin ? tr('Administrador') : nivel} color={admin ? colors.primary : colors.textSec} />
           {m.dono && <Badge label={tr('Dono da empresa')} color={colors.good} icon="star-outline" />}
           {!ativo && <Badge label={tr('Desativado')} color={colors.critical} icon="close-circle-outline" />}
           {ativo && trocarSenha && <Badge label={tr('Senha provisória')} color={colors.warning} icon="key-outline" />}

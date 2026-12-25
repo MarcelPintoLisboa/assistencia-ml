@@ -1,22 +1,23 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert } from 'react-native';
-import type { Funcionalidade } from './acessos';
+import { nomeDaPermissao, type Permissao } from './acessos';
 import { useAuth } from './auth';
 import { useConta } from './conta';
 import { acompanhar } from './empresaAtiva';
 import type { ArquivoProdutos } from './arquivoProdutos';
 import { itensSemEstoque } from './estoque';
 import {
-  carregarDaNuvem, definirDono, enviarDiferencas, enviarTudo, removerModeloDaNuvem, salvarBloqueiosNaNuvem, salvarLojaNaNuvem, salvarModeloNaNuvem,
+  carregarDaNuvem, definirDono, enviarDiferencas, enviarTudo, removerModeloDaNuvem, salvarLojaNaNuvem, salvarModeloNaNuvem,
 } from './nuvem';
+import { separarImpostos, somaPercentuais } from './impostos';
 import { mensagemErro } from './supabase';
 import { fmtHora, STATUS, TIPO_AG, uid } from './format';
 import { agendarAviso, cancelarAviso } from './notifications';
 import { LOJA_PADRAO } from './documentos';
 import { modeloPadrao } from './etiqueta';
 import { acharTipo, nomeComparavel, ordenarTipos } from './tipos';
-import type { Agendamento, AppData, Cliente, DadosLoja, Fornecedor, ModeloEtiqueta, OrdemServico, Produto, StatusOS, TipoProduto, Venda } from './types';
+import type { Agendamento, AppData, Cliente, DadosLoja, Fornecedor, Imposto, ModeloEtiqueta, OrdemServico, Produto, StatusOS, TipoProduto, Venda } from './types';
 import { tr } from './idioma';
 
 // Os dados ficam na base de dados (Supabase), separados por empresa. O DataProvider é recriado a cada troca de empresa.
@@ -27,7 +28,7 @@ const CHAVE_LOJA = '@assistencia-ml/loja-v1';
 // Continuam no aparelho: os ids dos avisos agendados neste aparelho (uma lista por empresa).
 const CHAVE_AVISOS = '@assistencia-ml/avisos-v1';
 const VAZIO: AppData = {
-  clientes: [], ordens: [], agendamentos: [], tipos: [], fornecedores: [], produtos: [], vendas: [], proximoNumero: 1, proximaVenda: 1,
+  clientes: [], ordens: [], agendamentos: [], tipos: [], fornecedores: [], impostos: [], produtos: [], vendas: [], proximoNumero: 1, proximaVenda: 1,
 };
 
 const LOJA_VAZIA: Partial<DadosLoja> = { slogan: '', endereco: '', telefone: '', email: '', instagram: '', documento: '' };
@@ -89,14 +90,20 @@ interface Ctx extends AppData {
   fornecedor: (id: string | null | undefined) => Fornecedor | undefined;
   salvarFornecedor: (f: Omit<Fornecedor, 'id' | 'criadoEm'> & { id?: string }) => Promise<Fornecedor>;
   removerFornecedor: (id: string) => Promise<void>;
+  // Impostos (só o administrador cadastra)
+  /** false = tabela de impostos ainda não criada na base */
+  impostosDisponiveis: boolean;
+  salvarImposto: (i: Omit<Imposto, 'id' | 'criadoEm'> & { id?: string }) => Promise<Imposto>;
+  removerImposto: (id: string) => Promise<void>;
   // Vendas / estoque
   salvarProduto: (p: Omit<Produto, 'id' | 'criadoEm'> & { id?: string }) => Promise<Produto>;
   removerProduto: (id: string) => Promise<void>;
-  /** Exclui vários de uma vez (somente admin). Rejeita se não gravar. */
+  /** Exclui vários de uma vez. Rejeita se não gravar. */
   removerProdutos: (ids: string[]) => Promise<void>;
   /** Adiciona os produtos de um arquivo, com os tipos e fornecedores que faltarem. Rejeita se não gravar. */
   importarProdutos: (a: Pick<ArquivoProdutos, 'tipos' | 'fornecedores' | 'produtos'>) => Promise<void>;
-  registrarVenda: (v: Omit<Venda, 'id' | 'numero' | 'status'>) => Promise<Venda>;
+  /** Exige cliente do cadastro e estoque; separa os impostos do total na hora da venda. */
+  registrarVenda: (v: Omit<Venda, 'id' | 'numero' | 'status' | 'impostos'>) => Promise<Venda>;
   cancelarVenda: (id: string) => Promise<void>;
   // Etiquetas
   modelos: ModeloEtiqueta[];
@@ -105,13 +112,14 @@ interface Ctx extends AppData {
   // Loja (cabeçalho das fichas)
   loja: DadosLoja;
   salvarLoja: (l: DadosLoja) => Promise<void>;
-  /** A empresa usa ordens de serviço (o administrador liga em "Minha empresa"). false = as telas de OS não aparecem (também quando estão bloqueadas para este usuário) */
+  /** A empresa usa ordens de serviço (o administrador liga em "Minha empresa"). false = as telas de OS não aparecem (também quando o nível da pessoa não permite) */
   usaOrdens: boolean;
   /** Usuário logado é administrador (vem do cadastro da equipe) */
   ehAdmin: boolean;
-  /** A pessoa pode usar esta funcionalidade? Administrador pode tudo; os demais, o que não foi bloqueado em Controle de acessos */
-  pode: (f: Funcionalidade) => boolean;
-  salvarBloqueios: (bloqueios: string[]) => void;
+  /** A pessoa pode fazer isto? Administrador pode tudo; os demais, o que o nível de acesso deles permite */
+  pode: (p: Permissao) => boolean;
+  /** Nome do nível de acesso da pessoa (vazio = padrão) */
+  nomeNivel: string;
 }
 
 const DataContext = createContext<Ctx | null>(null);
@@ -126,6 +134,8 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   const [erroCarga, setErroCarga] = useState('');
   const [tiposDisponiveis, setTiposDisponiveis] = useState(false);
   const [fornecedoresDisponiveis, setFornecedoresDisponiveis] = useState(false);
+  const [impostosDisponiveis, setImpostosDisponiveis] = useState(false);
+  const [nivel, setNivel] = useState<{ nome: string; permissoes: Permissao[] }>({ nome: '', permissoes: [] });
   const { user } = useAuth();
   const { dono, ehAdmin, empresas, recarregarConta } = useConta();
   const empresasRef = useRef(empresas);
@@ -161,11 +171,13 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       setDados(d);
       setTiposDisponiveis(nuvem.tiposDisponiveis);
       setFornecedoresDisponiveis(nuvem.fornecedoresDisponiveis);
+      setImpostosDisponiveis(nuvem.impostosDisponiveis);
       const m = nuvem.modelos.length ? nuvem.modelos : [modeloPadrao()];
       modelosRef.current = m;
       setModelos(m);
       // empresa sem dados cadastrados: não mostra o nome e os contatos de outra
-      setLoja({ ...LOJA_PADRAO, ...(nuvem.loja ?? (empresasRef.current.length ? { ...LOJA_VAZIA, nome: empresasRef.current.find((e) => e.id === dono)?.nome ?? '' } : {})), usaOrdens: nuvem.usaOrdens, bloqueios: nuvem.bloqueios });
+      setLoja({ ...LOJA_PADRAO, ...(nuvem.loja ?? (empresasRef.current.length ? { ...LOJA_VAZIA, nome: empresasRef.current.find((e) => e.id === dono)?.nome ?? '' } : {})), usaOrdens: nuvem.usaOrdens });
+      setNivel({ nome: nuvem.nomeNivel, permissoes: nuvem.permissoes });
       setErroCarga('');
     } catch (e) {
       setErroCarga(mensagemErro(e));
@@ -240,12 +252,14 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   };
 
   const salvarModelo = async (m: ModeloEtiqueta) => {
+    exigir('ordens.etiquetas');
     const l = modelosRef.current;
     gravarModelos(l.some((x) => x.id === m.id) ? l.map((x) => (x.id === m.id ? m : x)) : [...l, m]);
     enfileirar(() => salvarModeloNaNuvem(m));
   };
 
   const removerModelo = async (id: string) => {
+    exigir('ordens.etiquetas');
     const l = modelosRef.current.filter((x) => x.id !== id);
     gravarModelos(l.length ? l : [modeloPadrao()]);
     enfileirar(() => removerModeloDaNuvem(id));
@@ -263,13 +277,11 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  const salvarBloqueios = (bloqueios: string[]) => {
-    if (!ehAdmin || !dono) return;
-    setLoja((l) => ({ ...l, bloqueios }));
-    enfileirar(() => salvarBloqueiosNaNuvem(bloqueios, dono));
+  const pode = (p: Permissao) => ehAdmin || nivel.permissoes.includes(p);
+  // as telas já escondem o que a pessoa não pode; aqui é a garantia
+  const exigir = (...p: Permissao[]) => {
+    if (!p.some(pode)) throw new Error(tr('Seu nível de acesso não permite: {0}.', tr(nomeDaPermissao(p[0]))));
   };
-
-  const pode = (f: Funcionalidade) => ehAdmin || !loja.bloqueios?.includes(f);
 
   // Aplica a alteração na tela na hora e envia para a base só o que mudou.
   const gravar = useCallback((fn: (d: AppData) => AppData) => {
@@ -295,6 +307,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   const nomeCliente = (id: string) => ref.current.clientes.find((c) => c.id === id)?.nome ?? 'cliente';
 
   const salvarCliente: Ctx['salvarCliente'] = async (c) => {
+    exigir('clientes.editar');
     const existente = c.id ? ref.current.clientes.find((x) => x.id === c.id) : undefined;
     const final: Cliente = existente
       ? { ...existente, ...c, id: existente.id }
@@ -307,11 +320,15 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   };
 
   const removerCliente = async (id: string) => {
+    exigir('clientes.excluir');
     gravar((d) => ({ ...d, clientes: d.clientes.filter((c) => c.id !== id) }));
   };
 
-  const salvarOrdem: Ctx['salvarOrdem'] = async (o) => {
-    const existente = o.id ? ref.current.ordens.find((x) => x.id === o.id) : undefined;
+  const salvarOrdem: Ctx['salvarOrdem'] = async (dadosOrdem) => {
+    exigir('ordens.editar');
+    const existente = dadosOrdem.id ? ref.current.ordens.find((x) => x.id === dadosOrdem.id) : undefined;
+    // sem a permissão de mudar a situação: a OS nova entra como recebida e a existente fica como está
+    const o = pode('ordens.status') ? dadosOrdem : { ...dadosOrdem, status: existente?.status ?? ('recebido' as const) };
     let final: OrdemServico;
     if (existente) {
       final = { ...existente, ...o, id: existente.id };
@@ -337,6 +354,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   };
 
   const alterarStatus: Ctx['alterarStatus'] = async (id, status, nota) => {
+    exigir('ordens.status');
     const o = ref.current.ordens.find((x) => x.id === id);
     if (!o || o.status === status) return;
     const agora = new Date().toISOString();
@@ -351,6 +369,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   };
 
   const alternarProcedimento: Ctx['alternarProcedimento'] = async (ordemId, procId) => {
+    exigir('ordens.status');
     gravar((d) => ({
       ...d,
       ordens: d.ordens.map((o) =>
@@ -362,6 +381,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   };
 
   const removerOrdem = async (id: string) => {
+    exigir('ordens.excluir');
     const o = ref.current.ordens.find((x) => x.id === id);
     await cancelarAviso(o?.notificationId);
     gravar((d) => ({
@@ -372,6 +392,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   };
 
   const salvarAgendamento: Ctx['salvarAgendamento'] = async (a) => {
+    exigir('agenda.editar');
     const existente = a.id ? ref.current.agendamentos.find((x) => x.id === a.id) : undefined;
     const final: Agendamento = existente ? { ...existente, ...a, id: existente.id } : { ...a, id: uid() };
     final.notificationId = await avisoDoAgendamento(final, dono ?? '');
@@ -385,6 +406,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   };
 
   const alternarAgendamento = async (id: string) => {
+    exigir('agenda.editar');
     const a = ref.current.agendamentos.find((x) => x.id === id);
     if (!a) return;
     const final = { ...a, concluido: !a.concluido };
@@ -393,12 +415,14 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   };
 
   const removerAgendamento = async (id: string) => {
+    exigir('agenda.excluir');
     const a = ref.current.agendamentos.find((x) => x.id === id);
     await cancelarAviso(a?.notificationId);
     gravar((d) => ({ ...d, agendamentos: d.agendamentos.filter((x) => x.id !== id) }));
   };
 
   const salvarTipo: Ctx['salvarTipo'] = async (t) => {
+    exigir('tipos.editar');
     const nome = t.nome.trim();
     if (!nome) throw new Error(tr('Informe o nome do tipo.'));
     if (ref.current.tipos.some((x) => x.id !== t.id && nomeComparavel(x.nome) === nomeComparavel(nome))) {
@@ -411,7 +435,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
 
   // Só exclui tipo sem uso: produtos (mesmo excluídos) e vendas antigas continuam apontando para ele
   const removerTipo = async (id: string) => {
-    if (!ehAdmin) throw new Error(tr('Somente o administrador pode excluir tipos.'));
+    exigir('tipos.excluir');
     const { tipos, produtos, vendas } = ref.current;
     if (produtos.some((p) => p.categoria === id) || vendas.some((v) => v.itens.some((i) => i.categoria === id))) {
       throw new Error(tr('Este tipo já foi usado em produtos ou vendas. Você pode mudar o nome dele.'));
@@ -421,6 +445,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   };
 
   const salvarFornecedor: Ctx['salvarFornecedor'] = async (f) => {
+    exigir('fornecedores.editar');
     const { fornecedores } = ref.current;
     if (fornecedores.some((x) => x.id !== f.id && nomeComparavel(x.nome) === nomeComparavel(f.nome))) {
       throw new Error(tr('Já existe um fornecedor "{0}".', f.nome));
@@ -438,16 +463,41 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
 
   // Só exclui fornecedor sem produtos (os produtos já excluídos não contam)
   const removerFornecedor = async (id: string) => {
-    if (!ehAdmin) throw new Error(tr('Somente o administrador pode excluir fornecedores.'));
+    exigir('fornecedores.excluir');
     const qtd = ref.current.produtos.filter((p) => !p.excluido && p.fornecedorId === id).length;
     if (qtd) throw new Error(tr('Este fornecedor está em {0} produto(s). Troque o fornecedor deles antes de excluir.', qtd));
     gravar((d) => ({ ...d, fornecedores: d.fornecedores.filter((f) => f.id !== id) }));
   };
 
+  const salvarImposto: Ctx['salvarImposto'] = async (i) => {
+    if (!ehAdmin) throw new Error(tr('Somente o administrador pode cadastrar impostos.'));
+    const outros = ref.current.impostos.filter((x) => x.id !== i.id);
+    if (outros.some((x) => nomeComparavel(x.nome) === nomeComparavel(i.nome))) throw new Error(tr('Já existe um imposto "{0}".', i.nome));
+    if (somaPercentuais([...outros, i]) >= 100) throw new Error(tr('A soma dos impostos precisa ficar abaixo de 100%.'));
+    const existente = i.id ? ref.current.impostos.find((x) => x.id === i.id) : undefined;
+    const final: Imposto = existente ? { ...existente, ...i, id: existente.id } : { ...i, id: uid(), criadoEm: new Date().toISOString() };
+    gravar((d) => ({ ...d, impostos: existente ? d.impostos.map((x) => (x.id === final.id ? final : x)) : [...d.impostos, final] }));
+    return final;
+  };
+
+  // As vendas guardam os próprios valores: excluir um imposto não muda as antigas
+  const removerImposto = async (id: string) => {
+    if (!ehAdmin) throw new Error(tr('Somente o administrador pode cadastrar impostos.'));
+    gravar((d) => ({ ...d, impostos: d.impostos.filter((i) => i.id !== id) }));
+  };
+
   const salvarProduto: Ctx['salvarProduto'] = async (p) => {
     const existente = p.id ? ref.current.produtos.find((x) => x.id === p.id) : undefined;
+    if (existente) exigir('produtos.editar', 'produtos.estoque');
+    else exigir('produtos.cadastrar');
+    // de um produto já cadastrado, grava só a parte que o nível da pessoa permite
     const final: Produto = existente
-      ? { ...existente, ...p, id: existente.id }
+      ? {
+          ...existente,
+          ...(pode('produtos.editar') && { ...p, custo: pode('produtos.custo') ? p.custo : existente.custo }),
+          ...(pode('produtos.estoque') ? { estoque: p.estoque, estoqueMinimo: p.estoqueMinimo } : { estoque: existente.estoque, estoqueMinimo: existente.estoqueMinimo }),
+          id: existente.id,
+        }
       : { ...p, id: uid(), criadoEm: new Date().toISOString() };
     gravar((d) => ({
       ...d,
@@ -456,9 +506,9 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     return final;
   };
 
-  // Exclusão lógica (somente admin): o produto some das listas e das vendas, mas continua na base
+  // Exclusão lógica: o produto some das listas e das vendas, mas continua na base
   const removerProduto = async (id: string) => {
-    if (!ehAdmin) throw new Error(tr('Somente o administrador pode excluir produtos.'));
+    exigir('produtos.excluir');
     const agora = new Date().toISOString();
     gravar((d) => ({
       ...d,
@@ -467,7 +517,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   };
 
   const removerProdutos = async (ids: string[]) => {
-    if (!ehAdmin) throw new Error(tr('Somente o administrador pode excluir produtos.'));
+    exigir('produtos.excluir');
     const agora = new Date().toISOString();
     const alvo = new Set(ids);
     await gravarEConfirmar((d) => ({
@@ -477,6 +527,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   };
 
   const importarProdutos: Ctx['importarProdutos'] = async (a) => {
+    exigir('produtos.arquivo');
     await gravarEConfirmar((d) => {
       // tipo com o mesmo nome é aproveitado; o que não existir é cadastrado
       const tiposFinais = [...d.tipos];
@@ -509,10 +560,17 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   };
 
   const registrarVenda: Ctx['registrarVenda'] = async (v) => {
+    exigir('vendas.registrar');
+    if (v.desconto > 0) exigir('vendas.desconto');
+    if (!ref.current.clientes.some((c) => c.id === v.clienteId)) throw new Error(tr('Escolha um cliente cadastrado.'));
     // nunca vende sem estoque
     const faltam = itensSemEstoque(v.itens, ref.current.produtos);
     if (faltam.length) throw new Error(tr('Não há estoque suficiente de: {0}.', faltam.join(', ')));
-    const venda: Venda = { ...v, id: uid(), numero: ref.current.proximaVenda, status: 'concluida' };
+    const { produtos, impostos } = ref.current;
+    const venda: Venda = {
+      ...v, id: uid(), numero: ref.current.proximaVenda, status: 'concluida',
+      ...(impostosDisponiveis ? separarImpostos(v.itens, v.total, produtos, impostos) : {}),
+    };
     gravar((d) => ({
       ...d,
       proximaVenda: d.proximaVenda + 1,
@@ -527,6 +585,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   };
 
   const cancelarVenda = async (id: string) => {
+    exigir('vendas.cancelar');
     const v = ref.current.vendas.find((x) => x.id === id);
     if (!v || v.status === 'cancelada') return;
     gravar((d) => ({
@@ -564,6 +623,9 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       fornecedor: (id) => (id ? dados.fornecedores.find((f) => f.id === id) : undefined),
       salvarFornecedor,
       removerFornecedor,
+      impostosDisponiveis,
+      salvarImposto,
+      removerImposto,
       salvarProduto,
       removerProduto,
       removerProdutos,
@@ -575,13 +637,13 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       removerModelo,
       loja,
       salvarLoja,
-      usaOrdens: loja.usaOrdens !== false && pode('ordens'),
+      usaOrdens: loja.usaOrdens !== false && pode('ordens.ver'),
       pode,
-      salvarBloqueios,
+      nomeNivel: nivel.nome,
       ehAdmin,
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [dados, carregado, erroCarga, tiposDisponiveis, fornecedoresDisponiveis, modelos, ehAdmin, loja],
+    [dados, carregado, erroCarga, tiposDisponiveis, fornecedoresDisponiveis, impostosDisponiveis, modelos, ehAdmin, loja, nivel],
   );
 
   return <DataContext.Provider value={valor}>{children}</DataContext.Provider>;

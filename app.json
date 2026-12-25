@@ -2,7 +2,7 @@
   "expo": {
     "name": "Assistência ML",
     "slug": "assistencia-ml",
-    "version": "1.16.0",
+    "version": "1.17.0",
     "orientation": "default",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -32,7 +32,7 @@
       "favicon": "./assets/favicon.png"
     },
     "scheme": "assistenciaml",
-    "backgroundColor": "#050B1A",
+    "backgroundColor": "#F3F6FD",
     "plugins": [
       "expo-router",
       [

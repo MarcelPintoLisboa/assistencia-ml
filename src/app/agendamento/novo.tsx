@@ -12,7 +12,7 @@ import { tr } from '../../lib/idioma';
 
 export default function NovoAgendamento() {
   const params = useLocalSearchParams<{ id?: string; data?: string; ordemId?: string }>();
-  const { agendamentos, clientes, ordens, salvarAgendamento, removerAgendamento } = useDados();
+  const { agendamentos, clientes, ordens, salvarAgendamento, removerAgendamento, pode } = useDados();
   const atual = params.id ? agendamentos.find((a) => a.id === params.id) : undefined;
   const ordemInicial = params.ordemId ? ordens.find((o) => o.id === params.ordemId) : undefined;
 
@@ -57,9 +57,9 @@ export default function NovoAgendamento() {
 
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <Stack.Screen options={{ title: atual ? tr('Editar agendamento') : tr('Novo agendamento') }} />
+      <Stack.Screen options={{ title: atual ? (pode('agenda.editar') ? tr('Editar agendamento') : tr('Agendamento')) : tr('Novo agendamento') }} />
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
-        <Card>
+        <Card style={pode('agenda.editar') ? undefined : { pointerEvents: 'none' }}>
           <Rotulo>{tr('Tipo')}</Rotulo>
           <Chips
             opcoes={(Object.keys(TIPO_AG) as TipoAgendamento[]).map((t) => ({ value: t, label: TIPO_AG[t].label }))}
@@ -94,8 +94,8 @@ export default function NovoAgendamento() {
           <Campo label={tr('Procedimentos / observações')} value={notas} onChangeText={setNotas} multiline placeholder={tr('O que precisa ser feito, o que levar…')} />
         </Card>
         <FaltaPreencher nomes={obrigatorios.nomes} />
-        <Botao label={tr('Salvar agendamento')} icon="checkmark" onPress={salvar} style={{ marginTop: 20 }} />
-        {atual && <Botao label={tr('Excluir agendamento')} variante="perigo" icon="trash-outline" onPress={excluir} style={{ marginTop: 12 }} />}
+        {pode('agenda.editar') && <Botao label={tr('Salvar agendamento')} icon="checkmark" onPress={salvar} style={{ marginTop: 20 }} />}
+        {atual && pode('agenda.excluir') && <Botao label={tr('Excluir agendamento')} variante="perigo" icon="trash-outline" onPress={excluir} style={{ marginTop: 12 }} />}
       </ScrollView>
     </KeyboardAvoidingView>
   );

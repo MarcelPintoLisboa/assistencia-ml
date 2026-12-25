@@ -1,10 +1,11 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, ScrollView, Text } from 'react-native';
-import { EscolhaEmpresas } from '../../components/EscolhaEmpresas';
+import { acessoDe, type Escolha, EscolhaEmpresas } from '../../components/EscolhaEmpresas';
 import { FaltaPreencher, useObrigatorios } from '../../components/Obrigatorios';
 import { Botao, Campo, Card, ErroCampo, Rotulo } from '../../components/ui';
-import { definirAcessos, gerarSenhaProvisoria, listarEmpresas, type Papel, useConta } from '../../lib/conta';
+import { definirAcessos, gerarSenhaProvisoria, listarEmpresas, listarNiveis, useConta } from '../../lib/conta';
+import type { Nivel } from '../../lib/acessos';
 import { mensagemErro } from '../../lib/supabase';
 import type { Empresa } from '../../lib/types';
 import { colors } from '../../theme';
@@ -16,7 +17,8 @@ export default function NovoAcesso() {
   const { ehAdmin, dono } = useConta();
   const params = useLocalSearchParams<{ empresa?: string; admin?: string }>();
   const [empresas, setEmpresas] = useState<Empresa[] | null>(null);
-  const [papeis, setPapeis] = useState<Record<string, Papel>>(
+  const [niveis, setNiveis] = useState<Nivel[]>([]);
+  const [papeis, setPapeis] = useState<Record<string, Escolha>>(
     params.empresa ? { [params.empresa]: params.admin === '1' ? 'admin' : 'usuario' } : {},
   );
   const [nome, setNome] = useState('');
@@ -27,15 +29,16 @@ export default function NovoAcesso() {
 
   useEffect(() => {
     const primeira = params.empresa ?? dono;
-    listarEmpresas()
-      .then((l) => {
+    Promise.all([listarEmpresas(), listarNiveis()])
+      .then(([l, n]) => {
+        setNiveis(n ?? []);
         setEmpresas([...l.filter((e) => e.id === primeira), ...l.filter((e) => e.id !== primeira)]);
         if (l.length === 1) setPapeis((p) => (p[l[0].id] ? p : { [l[0].id]: 'usuario' }));
       })
       .catch((e) => setErro(mensagemErro(e)));
   }, [params.empresa, dono]);
 
-  const acessos = Object.entries(papeis).filter(([, p]) => p !== 'nenhum').map(([empresa, papel]) => ({ empresa, papel }));
+  const acessos = Object.entries(papeis).filter(([, p]) => p !== 'nenhum').map(([empresa, p]) => acessoDe(empresa, p));
   const obrigatorios = useObrigatorios({
     nome: !nome.trim() && { nome: tr('Nome da pessoa') },
     email: !/^\S+@\S+\.\S+$/.test(email.trim()) && { nome: tr('E-mail (login)'), msg: tr('Informe um e-mail válido.') },
@@ -80,7 +83,7 @@ export default function NovoAcesso() {
           <Rotulo erro={!!obrigatorios.erro('acessos')}>{tr('Empresas com acesso *')}</Rotulo>
           <ErroCampo msg={obrigatorios.erro('acessos')} />
           {empresas ? (
-            <EscolhaEmpresas empresas={empresas} papeis={papeis} onChange={setPapeis} />
+            <EscolhaEmpresas empresas={empresas} niveis={niveis} papeis={papeis} onChange={setPapeis} />
           ) : (
             !erro && <ActivityIndicator color={colors.primary} style={{ alignSelf: 'flex-start', marginVertical: 12 }} />
           )}

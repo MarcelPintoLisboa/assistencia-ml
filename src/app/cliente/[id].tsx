@@ -11,7 +11,7 @@ import { tr } from '../../lib/idioma';
 
 export default function DetalheCliente() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { cliente, ordens, vendas, removerCliente, usaOrdens } = useDados();
+  const { cliente, ordens, vendas, removerCliente, usaOrdens, pode } = useDados();
   const c = cliente(id);
   if (!c) return <Vazio icon="help-circle-outline" texto={tr('Cliente não encontrado.')} />;
 
@@ -46,7 +46,7 @@ export default function DetalheCliente() {
       <Stack.Screen
         options={{
           title: c.nome,
-          headerRight: () => (
+          headerRight: () => pode('clientes.editar') && (
             <Pressable onPress={() => router.push({ pathname: '/cliente/novo', params: { id: c.id } })} hitSlop={10}>
               <Ionicons name="create-outline" size={24} color={colors.primary} />
             </Pressable>
@@ -57,7 +57,7 @@ export default function DetalheCliente() {
         <Card>
           <Linha icon="call-outline" label={tr('Telefone')} valor={c.telefone} />
           <Linha icon="mail-outline" label={tr('E-mail')} valor={c.email} />
-          <Linha icon="card-outline" label={tr('CPF / RG')} valor={c.documento ?? ''} />
+          <Linha icon="card-outline" label={tr('CPF / CNPJ')} valor={c.documento ?? ''} />
           <Linha icon="location-outline" label={tr('Endereço')} valor={c.endereco} />
           <Linha icon="document-text-outline" label={tr('Observações')} valor={c.notas} />
           <Linha icon="calendar-outline" label={tr('Cliente desde')} valor={fmtData(c.criadoEm)} />
@@ -95,8 +95,8 @@ export default function DetalheCliente() {
           </Card>
         </View>
 
-        <Titulo>{tr('Compras')}</Titulo>
-        {compras.length === 0 ? (
+        {pode('vendas.ver') && <Titulo>{tr('Compras')}</Titulo>}
+        {!pode('vendas.ver') ? null : compras.length === 0 ? (
           <Card>
             <Text style={{ color: colors.textSec }}>{tr('Nenhuma compra deste cliente.')}</Text>
           </Card>
@@ -106,7 +106,7 @@ export default function DetalheCliente() {
 
         {usaOrdens && (
           <>
-        <Titulo acao={{ label: tr('+ Nova OS'), onPress: () => router.push({ pathname: '/ordem/nova', params: { clienteId: c.id } }) }}>
+        <Titulo acao={pode('ordens.editar') ? { label: tr('+ Nova OS'), onPress: () => router.push({ pathname: '/ordem/nova', params: { clienteId: c.id } }) } : undefined}>
           {tr('Ordens de serviço')}
         </Titulo>
         {os.length === 0 ? (
@@ -119,7 +119,7 @@ export default function DetalheCliente() {
           </>
         )}
 
-        <Botao label={tr('Excluir cliente')} variante="perigo" icon="trash-outline" onPress={excluir} style={{ marginTop: 28 }} />
+        {pode('clientes.excluir') && <Botao label={tr('Excluir cliente')} variante="perigo" icon="trash-outline" onPress={excluir} style={{ marginTop: 28 }} />}
       </ScrollView>
     </>
   );

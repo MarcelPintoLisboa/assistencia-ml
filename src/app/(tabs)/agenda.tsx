@@ -16,7 +16,7 @@ export default function Agenda() {
   const desktop = useDesktop();
   const deitado = useDeitado();
   const m = desktop ? 28 : 16;
-  const { agendamentos, ordens: todasOrdens, cliente, alternarAgendamento, usaOrdens } = useDados();
+  const { agendamentos, ordens: todasOrdens, cliente, alternarAgendamento, usaOrdens, pode } = useDados();
   const ordens = usaOrdens ? todasOrdens : [];
   const [dia, setDia] = useState(inicioDoDia(new Date()));
   const [semanaBase, setSemanaBase] = useState(() => {
@@ -143,12 +143,12 @@ export default function Agenda() {
           </>
         }
         renderItem={({ item }) => (
-          <AgendamentoItem a={item} cliente={cliente(item.clienteId)} onToggle={() => alternarAgendamento(item.id)} />
+          <AgendamentoItem a={item} cliente={cliente(item.clienteId)} onToggle={pode('agenda.editar') ? () => alternarAgendamento(item.id) : undefined} />
         )}
         ListEmptyComponent={
           entregasDoDia.length ? undefined : (
             <Vazio icon="calendar-clear-outline" texto={tr('Nada agendado para este dia.')}>
-              <Botao
+              {pode('agenda.editar') && <Botao
                 label={tr('Novo agendamento')}
                 icon="add"
                 onPress={() => {
@@ -156,12 +156,12 @@ export default function Agenda() {
                   d.setHours(9, 0, 0, 0);
                   router.push({ pathname: '/agendamento/novo', params: { data: d.toISOString() } });
                 }}
-              />
+              />}
             </Vazio>
           )
         }
       />
-      <Fab
+      {pode('agenda.editar') && <Fab
         label={tr('Agendar (F6)')}
         onPress={() => {
           const d = new Date(dia);
@@ -169,7 +169,7 @@ export default function Agenda() {
           d.setHours(mesmoDia(d, agora) ? agora.getHours() + 1 : 9, 0, 0, 0);
           router.push({ pathname: '/agendamento/novo', params: { data: d.toISOString() } });
         }}
-      />
+      />}
     </View>
   );
 }

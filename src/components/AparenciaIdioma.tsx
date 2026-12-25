@@ -6,8 +6,8 @@ import { colors, criarEstilos, radius, type Tema } from '../theme';
 import { Card, Rotulo, Titulo } from './ui';
 
 const TEMAS: { value: Tema; label: string; icone: keyof typeof Ionicons.glyphMap }[] = [
-  { value: 'escuro', label: 'Escuro', icone: 'moon' },
   { value: 'claro', label: 'Claro', icone: 'sunny' },
+  { value: 'escuro', label: 'Escuro', icone: 'moon' },
 ];
 // cada idioma aparece no próprio idioma, para quem precisa achar o seu
 const IDIOMAS: { value: Idioma; label: string }[] = [

@@ -1,6 +1,7 @@
 // Gera as fichas em HTML (A4) a partir dos dados do app, no estilo das fichas da loja:
 // Orçamento, Ficha técnica de entrada, Ficha técnica de saída / Ordem de venda e Ficha de envio p/ assistência.
-import { ehDrone, fmtData, fmtMoeda, PAGAMENTO, defeitosSugeridos } from './format';
+import { ehDrone, fmtData, fmtDataHora, fmtMoeda, PAGAMENTO, defeitosSugeridos } from './format';
+import { ESFERAS, fmtPercentual, totalImpostos, valorLiquido } from './impostos';
 import type { Cliente, DadosLoja, FichaEnvio, OrdemServico, Venda } from './types';
 
 export const LOJA_PADRAO: DadosLoja = {
@@ -293,6 +294,7 @@ export function htmlOrdemVenda(v: Venda, c: Cliente | undefined, loja: DadosLoja
     ${v.itens.map((i) => `<tr><td>${esc(i.nome)}</td><td class="n" style="text-align:center">${i.qtd}</td><td class="n">${fmtMoeda(i.precoUnit)}</td><td class="n">${fmtMoeda(i.qtd * i.precoUnit)}</td></tr>`).join('')}
     ${v.desconto ? `<tr><td colspan="3" class="n">Desconto</td><td class="n">- ${fmtMoeda(v.desconto)}</td></tr>` : ''}
     <tr><td colspan="3" class="n"><b>TOTAL</b> (${PAGAMENTO[v.pagamento]}${v.pagamento === 'parcelado' ? ` ${v.parcelas}x` : ''})</td><td class="n"><b>${fmtMoeda(v.total)}</b></td></tr>
+    ${v.impostos?.length ? `<tr><td colspan="3">Impostos incluídos no total: ${v.impostos.map((i) => `${esc(i.nome)} ${fmtPercentual(i.percentual)} (${fmtMoeda(i.valor)})`).join(' · ')}</td><td class="n">${fmtMoeda(totalImpostos(v.impostos))}</td></tr>` : ''}
   </table>`;
   const principal = v.itens[0];
   return fichaSaida(loja, {
@@ -311,6 +313,45 @@ export function htmlOrdemVenda(v: Venda, c: Cliente | undefined, loja: DadosLoja
     obs: v.observacoes,
     itensHtml,
   });
+}
+
+// ---------- Nota simplificada da venda (sem valor fiscal) ----------
+export function htmlNotaSimplificada(v: Venda, c: Cliente | undefined, loja: DadosLoja) {
+  const imp = v.impostos;
+  const colunas = imp ? 6 : 4;
+  const linha = (rotulo: string, valor: string, negrito = false) =>
+    `<tr><td>${negrito ? `<b>${rotulo}</b>` : rotulo}</td><td class="n">${negrito ? `<b>${valor}</b>` : valor}</td></tr>`;
+  const itens = v.itens
+    .map((i) => {
+      const bruto = i.valorFinal ?? i.qtd * i.precoUnit;
+      const impItem = i.valorImpostos ?? 0;
+      return `<tr><td>${esc(i.nome)}</td><td class="n">${i.qtd}</td><td class="n">${fmtMoeda(i.precoUnit)}</td><td class="n">${fmtMoeda(bruto)}</td>${imp ? `<td class="n">${fmtMoeda(impItem)}</td><td class="n">${fmtMoeda(bruto - impItem)}</td>` : ''}</tr>`;
+    })
+    .join('');
+  const impostos = (imp ?? []).length
+    ? ESFERAS.map((e) => {
+        const lista = imp!.filter((i) => i.esfera === e.value);
+        return lista.length
+          ? linha(e.plural, fmtMoeda(totalImpostos(lista)), true) + lista.map((i) => linha(`&nbsp;&nbsp;${esc(i.nome)} (${fmtPercentual(i.percentual)})`, fmtMoeda(i.valor))).join('')
+          : '';
+      }).join('')
+    : '';
+  const corpo = `
+  ${blocoCliente(c, `<div class="row">${campo('E-mail', c?.email)}${campo('Data', fmtDataHora(v.data))}</div>`)}
+  <table style="margin-bottom:10px">
+    <tr><th style="text-align:left">PRODUTO</th><th>QTD</th><th>UNITÁRIO</th><th>BRUTO</th>${imp ? '<th>IMPOSTOS</th><th>LÍQUIDO</th>' : ''}</tr>
+    ${itens}
+    ${v.desconto && imp ? `<tr><td colspan="${colunas}" style="font-size:9pt">O valor bruto de cada produto já tem a parte dele no desconto de ${fmtMoeda(v.desconto)}.</td></tr>` : ''}
+  </table>
+  <table style="width:60%;margin-left:auto">
+    ${v.desconto ? linha('Subtotal', fmtMoeda(v.total + v.desconto)) + linha('Desconto', `- ${fmtMoeda(v.desconto)}`) : ''}
+    ${imp ? linha('Valor líquido (sem impostos)', fmtMoeda(valorLiquido(v.total, imp)), true) : ''}
+    ${impostos}
+    ${linha('VALOR BRUTO (TOTAL)', fmtMoeda(v.total), true)}
+    ${linha('Pagamento', `${PAGAMENTO[v.pagamento]}${v.pagamento === 'parcelado' ? ` ${v.parcelas}x` : ''}`)}
+  </table>
+  <div class="obs" style="text-align:center"><b>DOCUMENTO SEM VALOR FISCAL.</b> Não substitui a nota fiscal.</div>`;
+  return pagina(loja, '#1d4ed8', 'NOTA SIMPLIFICADA', `Venda nº ${numOS(v.numero)}${v.status === 'cancelada' ? ' · CANCELADA' : ''}`, corpo);
 }
 
 // ---------- 4. Ficha de envio para assistência ----------

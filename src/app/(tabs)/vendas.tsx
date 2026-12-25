@@ -16,7 +16,7 @@ export default function Vendas() {
   const g = useGrade();
   const desktop = useDesktop();
   const deitado = useDeitado();
-  const { vendas, cliente, ehAdmin } = useDados();
+  const { vendas, cliente, pode } = useDados();
   const [busca, setBusca] = useState('');
 
   const lista = useMemo(() => {
@@ -30,8 +30,8 @@ export default function Vendas() {
 
   const topo = (
       <View style={g.conteudo}>
-        <CabecalhoTela titulo={tr('Vendas')} botao={{ label: desktop ? tr('Nova venda (F3)') : tr('Nova venda'), icon: 'cart', onPress: () => router.push('/venda/nova') }} />
-        {ehAdmin && (
+        <CabecalhoTela titulo={tr('Vendas')} botao={!pode('vendas.registrar') ? undefined : { label: desktop ? tr('Nova venda (F3)') : tr('Nova venda'), icon: 'cart', onPress: () => router.push('/venda/nova') }} />
+        {pode('vendas.indicadores') && (
           <View style={st.atalhos}>
             <Atalho icon="stats-chart" label={tr('Indicadores de vendas')} sub={tr('Faturamento, lucro e mais vendidos')} onPress={() => router.push('/admin')} />
           </View>
@@ -41,7 +41,7 @@ export default function Vendas() {
           <Text style={{ color: colors.text, flex: 1 }}>
             {tr('Hoje: ')}<Text style={{ fontWeight: '800' }}>{hoje.length}</Text>{tr(' venda(s)')}
           </Text>
-          {ehAdmin && <Text style={{ color: colors.primary, fontWeight: '800' }}>{fmtMoeda(hoje.reduce((t, v) => t + v.total, 0))}</Text>}
+          {pode('vendas.indicadores') && <Text style={{ color: colors.primary, fontWeight: '800' }}>{fmtMoeda(hoje.reduce((t, v) => t + v.total, 0))}</Text>}
         </View>
         <Busca value={busca} onChangeText={setBusca} placeholder={tr('Buscar por nº, cliente ou produto')} />
       </View>
@@ -66,7 +66,7 @@ export default function Vendas() {
         }}
         ListEmptyComponent={
           <Vazio icon="cart-outline" texto={tr('Nenhuma venda registrada ainda.')}>
-            <Botao label={tr('Nova venda')} icon="add" onPress={() => router.push('/venda/nova')} />
+            {pode('vendas.registrar') && <Botao label={tr('Nova venda')} icon="add" onPress={() => router.push('/venda/nova')} />}
           </Vazio>
         }
       />

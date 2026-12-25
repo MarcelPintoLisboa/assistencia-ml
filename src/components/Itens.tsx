@@ -77,7 +77,8 @@ export function AgendamentoItem({
 }: {
   a: Agendamento;
   cliente?: Cliente;
-  onToggle: () => void;
+  /** sem isto a pessoa só vê se está concluído */
+  onToggle?: () => void;
   mostrarData?: boolean;
 }) {
   const tipo = TIPO_AG[a.tipo];
@@ -105,9 +106,10 @@ export function AgendamentoItem({
       </View>
       <Pressable
         hitSlop={12}
+        disabled={!onToggle}
         onPress={() => {
           toque();
-          onToggle();
+          onToggle?.();
         }}
         accessibilityLabel={a.concluido ? tr('Marcar como pendente') : tr('Marcar como concluído')}
       >

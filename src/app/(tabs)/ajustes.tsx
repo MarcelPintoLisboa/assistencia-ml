@@ -36,26 +36,25 @@ export default function Ajustes() {
   const insets = useSafeAreaInsets();
   const desktop = useDesktop();
   const m = desktop ? 28 : 16;
-  const { clientes, produtos, tipos, fornecedores, ordens, vendas, agendamentos, loja, ehAdmin, usaOrdens, pode } = useDados();
+  const { clientes, produtos, tipos, fornecedores, impostos, ordens, vendas, agendamentos, loja, ehAdmin, usaOrdens, pode, nomeNivel } = useDados();
   const { user, sair } = useAuth();
   const { equipeDisponivel, ehAdminGeral, empresa, empresas } = useConta();
   const abertas = ordens.filter((o) => !['entregue', 'cancelado'].includes(o.status)).length;
   const contarOs = (n: number) => (n === 1 ? tr('1 ordem') : tr('{0} ordens', n));
 
   const menuVendas: ItemDoMenu[] = [
-    ...(pode('vendas') ? [
-      { icon: 'cart-outline', titulo: tr('Nova venda'), desc: tr('Vender produtos do estoque'), href: '/venda/nova' },
-      { icon: 'receipt-outline', titulo: tr('Vendas realizadas'), desc: tr('Consultar, imprimir e cancelar'), href: '/vendas' },
-    ] satisfies ItemDoMenu[] : []),
-    ...(ehAdmin ? [{ icon: 'stats-chart-outline', titulo: tr('Indicadores de vendas'), desc: tr('Faturamento, lucro e mais vendidos'), href: '/admin' } satisfies ItemDoMenu] : []),
-    ...(pode('indicadores_produtos') ? [{ icon: 'bar-chart-outline', titulo: tr('Indicadores de produtos'), desc: tr('Estoque, vendas e filtros por tipo, condição, marca…'), href: '/produtos/indicadores' } satisfies ItemDoMenu] : []),
+    ...(pode('vendas.registrar') ? [{ icon: 'cart-outline', titulo: tr('Nova venda'), desc: tr('Vender produtos do estoque'), href: '/venda/nova' } satisfies ItemDoMenu] : []),
+    ...(pode('vendas.ver') ? [{ icon: 'receipt-outline', titulo: tr('Vendas realizadas'), desc: pode('vendas.cancelar') ? tr('Consultar, imprimir e cancelar') : tr('Consultar e imprimir'), href: '/vendas' } satisfies ItemDoMenu] : []),
+    ...(pode('vendas.indicadores') ? [{ icon: 'stats-chart-outline', titulo: tr('Indicadores de vendas'), desc: tr('Faturamento, lucro e mais vendidos'), href: '/admin' } satisfies ItemDoMenu] : []),
+    ...(pode('produtos.indicadores') ? [{ icon: 'bar-chart-outline', titulo: tr('Indicadores de produtos'), desc: tr('Estoque, vendas e filtros por tipo, condição, marca…'), href: '/produtos/indicadores' } satisfies ItemDoMenu] : []),
   ];
   const cadastrados = (n: number) => tr('{0} cadastrados', n);
   const menuCadastros: ItemDoMenu[] = [
-    ...(pode('produtos') ? [{ icon: 'cube-outline', titulo: tr('Produtos'), desc: cadastrados(produtos.filter((p) => !p.excluido).length), href: '/produtos' } satisfies ItemDoMenu] : []),
-    ...(pode('clientes') ? [{ icon: 'people-outline', titulo: tr('Clientes'), desc: cadastrados(clientes.length), href: '/clientes' } satisfies ItemDoMenu] : []),
-    ...(pode('fornecedores') ? [{ icon: 'business-outline', titulo: tr('Fornecedores'), desc: cadastrados(fornecedores.length), href: '/fornecedores' } satisfies ItemDoMenu] : []),
-    ...(pode('tipos') ? [{ icon: 'pricetag-outline', titulo: tr('Tipos de produto'), desc: cadastrados(tipos.length), href: '/produtos/tipos' } satisfies ItemDoMenu] : []),
+    ...(pode('produtos.ver') ? [{ icon: 'cube-outline', titulo: tr('Produtos'), desc: cadastrados(produtos.filter((p) => !p.excluido).length), href: '/produtos' } satisfies ItemDoMenu] : []),
+    ...(pode('clientes.ver') ? [{ icon: 'people-outline', titulo: tr('Clientes'), desc: cadastrados(clientes.length), href: '/clientes' } satisfies ItemDoMenu] : []),
+    ...(pode('fornecedores.ver') ? [{ icon: 'business-outline', titulo: tr('Fornecedores'), desc: cadastrados(fornecedores.length), href: '/fornecedores' } satisfies ItemDoMenu] : []),
+    ...(pode('tipos.editar') ? [{ icon: 'pricetag-outline', titulo: tr('Tipos de produto'), desc: cadastrados(tipos.length), href: '/produtos/tipos' } satisfies ItemDoMenu] : []),
+    ...(ehAdmin ? [{ icon: 'calculator-outline', titulo: tr('Impostos'), desc: cadastrados(impostos.length), href: '/impostos' } satisfies ItemDoMenu] : []),
   ];
 
   // botão de contatos do Painel: abre esta tela já rolada até eles (contatos muda a cada toque)
@@ -107,11 +106,11 @@ export default function Ajustes() {
             <>
               <Titulo>{tr('Ordens de serviço')}</Titulo>
               <Card style={{ paddingVertical: 4 }}>
-                <ItemMenu icon="add-circle-outline" titulo={tr('Nova OS')} desc={tr('Registrar a entrada de um equipamento')} onPress={() => router.push('/ordem/nova')} />
-                <ItemMenu icon="folder-open-outline" titulo={tr('Em aberto')} desc={contarOs(abertas)} onPress={() => router.push({ pathname: '/ordens', params: { filtro: 'abertas' } })} borda />
+                {pode('ordens.editar') && <ItemMenu icon="add-circle-outline" titulo={tr('Nova OS')} desc={tr('Registrar a entrada de um equipamento')} onPress={() => router.push('/ordem/nova')} />}
+                <ItemMenu icon="folder-open-outline" titulo={tr('Em aberto')} desc={contarOs(abertas)} onPress={() => router.push({ pathname: '/ordens', params: { filtro: 'abertas' } })} borda={pode('ordens.editar')} />
                 <ItemMenu icon="alert-circle-outline" titulo={tr('Atrasadas')} desc={contarOs(ordens.filter(estaAtrasada).length)} onPress={() => router.push({ pathname: '/ordens', params: { filtro: 'atrasadas' } })} borda />
                 <ItemMenu icon="checkmark-done-outline" titulo={tr('Prontas para retirada')} desc={contarOs(ordens.filter((o) => o.status === 'pronto').length)} onPress={() => router.push({ pathname: '/ordens', params: { filtro: 'pronto' } })} borda />
-                {ehAdmin && (
+                {pode('ordens.etiquetas') && (
                   <ItemMenu icon="pricetags-outline" titulo={tr('Modelos de etiqueta')} desc={tr('Imagem de fundo, cores e tamanho')} onPress={() => router.push('/etiquetas')} borda />
                 )}
               </Card>
@@ -153,9 +152,9 @@ export default function Ajustes() {
       {/* também no computador: só o administrador vê */}
       {ehAdmin && (
         <>
-          <Titulo>{tr('Controle de acessos')}</Titulo>
+          <Titulo>{tr('Níveis de acesso')}</Titulo>
           <Card style={{ paddingVertical: 4 }}>
-            <ItemMenu icon="lock-closed-outline" titulo={tr('Funções liberadas para os usuários')} desc={tr('Escolher o que quem não é administrador pode usar')} onPress={() => router.push('/acessos')} />
+            <ItemMenu icon="key-outline" titulo={tr('Níveis de acesso')} desc={tr('O que cada nível de usuário pode ou não fazer')} onPress={() => router.push('/acessos')} />
           </Card>
         </>
       )}
@@ -187,10 +186,10 @@ export default function Ajustes() {
 
       <Titulo>{tr('Seus dados')}</Titulo>
       <Card style={{ flexDirection: 'row', justifyContent: 'space-around' }}>
-        {pode('vendas') && <Num n={vendas.length} label={tr('Vendas')} />}
+        {pode('vendas.ver') && <Num n={vendas.length} label={tr('Vendas')} />}
         {usaOrdens && <Num n={ordens.length} label={tr('Ordens')} />}
-        {pode('clientes') && <Num n={clientes.length} label={tr('Clientes')} />}
-        {pode('agenda') && <Num n={agendamentos.length} label={tr('Agendamentos')} />}
+        {pode('clientes.ver') && <Num n={clientes.length} label={tr('Clientes')} />}
+        {pode('agenda.ver') && <Num n={agendamentos.length} label={tr('Agendamentos')} />}
       </Card>
 
       <Titulo>{tr('Lembretes')}</Titulo>
@@ -221,7 +220,7 @@ export default function Ajustes() {
         <Text style={{ color: colors.textSec, fontSize: 12 }}>{tr('Conectado como')}</Text>
         <Text style={{ color: colors.text, fontSize: 15, fontWeight: '700' }}>{user?.email}</Text>
         <Text style={{ color: ehAdmin ? colors.primary : colors.textSec, fontWeight: '700' }}>
-          {ehAdminGeral ? tr('Administrador geral') : ehAdmin ? tr('Administrador') : tr('Usuário')}
+          {ehAdminGeral ? tr('Administrador geral') : ehAdmin ? tr('Administrador') : nomeNivel || tr('Usuário')}
           {empresa ? ` · ${empresa}` : ''}
         </Text>
         <Botao label={tr('Trocar senha')} variante="secundario" icon="key-outline" onPress={() => router.push('/senha')} />

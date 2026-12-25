@@ -2,8 +2,9 @@ import { Ionicons } from '@expo/vector-icons';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { Alert, Platform, ScrollView, Text, View } from 'react-native';
 import { ListaDocumentos } from '../../components/Documentos';
+import { NotaVenda } from '../../components/NotaVenda';
 import { Badge, Botao, Card, Linha, Titulo, Vazio } from '../../components/ui';
-import { htmlOrdemVenda } from '../../lib/documentos';
+import { htmlNotaSimplificada, htmlOrdemVenda } from '../../lib/documentos';
 import { fmtData, fmtDataHora, fmtMoeda, PAGAMENTO } from '../../lib/format';
 import { useDados } from '../../lib/store';
 import { colors, radius } from '../../theme';
@@ -11,7 +12,7 @@ import { tr } from '../../lib/idioma';
 
 export default function DetalheVenda() {
   const { id, nova } = useLocalSearchParams<{ id: string; nova?: string }>();
-  const { vendas, produtos, cliente, loja, cancelarVenda, ehAdmin } = useDados();
+  const { vendas, produtos, cliente, loja, cancelarVenda, pode } = useDados();
   const v = vendas.find((x) => x.id === id);
   if (!v) return <Vazio icon="help-circle-outline" texto={tr('Venda não encontrada.')} />;
 
@@ -21,10 +22,6 @@ export default function DetalheVenda() {
   const fimGarantia = v.garantiaDias ? fmtData(new Date(new Date(v.data).getTime() + v.garantiaDias * 86400000).toISOString()) : null;
 
   const cancelar = () => {
-    if (!ehAdmin) {
-      const msg = tr('Somente o administrador pode cancelar vendas.');
-      return Platform.OS === 'web' ? globalThis.alert?.(msg) : Alert.alert(tr('Acesso restrito'), msg);
-    }
     const fazer = () => cancelarVenda(v.id);
     if (Platform.OS === 'web') {
       if (globalThis.confirm?.(tr('Cancelar esta venda? Os itens voltam ao estoque.'))) fazer();
@@ -48,7 +45,7 @@ export default function DetalheVenda() {
             }}
           >
             <Ionicons name="checkmark-circle" size={22} color={colors.good} />
-            <Text style={{ color: colors.text, flex: 1 }}>{tr('Venda registrada e estoque atualizado. Gere a ordem de venda abaixo.')}</Text>
+            <Text style={{ color: colors.text, flex: 1 }}>{tr('Venda registrada e estoque atualizado. Confira a nota abaixo.')}</Text>
           </View>
         )}
 
@@ -61,22 +58,15 @@ export default function DetalheVenda() {
               <Badge label={tr('Concluída')} color={colors.good} icon="checkmark-circle-outline" />
             )}
           </View>
-          {v.itens.map((i) => (
-            <View key={i.produtoId} style={{ flexDirection: 'row', paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: colors.border }}>
-              <Text style={{ color: colors.text, flex: 1 }}>
-                {i.qtd}× {i.nome}
-              </Text>
-              <Text style={{ color: colors.text, fontWeight: '700' }}>{fmtMoeda(i.qtd * i.precoUnit)}</Text>
-            </View>
-          ))}
-          {v.desconto > 0 && <Text style={{ color: colors.textSec, marginTop: 8, textAlign: 'right' }}>{tr('Desconto: − ')}{fmtMoeda(v.desconto)}</Text>}
-          <Text style={{ color: colors.primary, fontSize: 26, fontWeight: '900', textAlign: 'right', marginTop: 6 }}>{fmtMoeda(v.total)}</Text>
-          {ehAdmin && (
+          {pode('produtos.custo') && (
             <Text style={{ color: colors.textSec, textAlign: 'right', fontSize: 12 }}>
               {tr('Lucro bruto: ')}{fmtMoeda(lucro)} ({v.total ? Math.round((lucro / v.total) * 100) : 0}%)
             </Text>
           )}
         </Card>
+
+        <Titulo>{tr('Nota simplificada')}</Titulo>
+        <NotaVenda v={v} cliente={c} loja={loja} />
 
         <Titulo>{tr('Detalhes')}</Titulo>
         <Card>
@@ -86,9 +76,17 @@ export default function DetalheVenda() {
           <Linha icon="document-text-outline" label={tr('Observações')} valor={v.observacoes} />
         </Card>
 
-        <Titulo>{tr('Documento')}</Titulo>
+        <Titulo>{tr('Documentos')}</Titulo>
         <ListaDocumentos
           docs={[
+            {
+              titulo: tr('Nota simplificada'),
+              descricao: tr('Bruto, impostos e líquido de cada produto e do total'),
+              icon: 'document-text-outline',
+              cor: colors.primary,
+              html: () => htmlNotaSimplificada(v, c, loja),
+              destaque: true,
+            },
             {
               titulo: tr('Ordem de venda / Ficha de saída'),
               descricao: tr('Itens, garantia e termo de venda para o cliente assinar'),
@@ -100,10 +98,10 @@ export default function DetalheVenda() {
           ]}
         />
 
-        {v.status === 'concluida' && (
+        {v.status === 'concluida' && pode('vendas.cancelar') && (
           <Botao label={tr('Cancelar venda')} variante="perigo" icon="close-circle-outline" onPress={cancelar} style={{ marginTop: 28 }} />
         )}
-        <Botao label={tr('Nova venda')} variante="secundario" icon="cart-outline" onPress={() => router.replace('/venda/nova')} style={{ marginTop: 10 }} />
+        {pode('vendas.registrar') && <Botao label={tr('Nova venda')} variante="secundario" icon="cart-outline" onPress={() => router.replace('/venda/nova')} style={{ marginTop: 10 }} />}
       </ScrollView>
     </>
   );

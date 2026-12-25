@@ -173,6 +173,7 @@ function Carregamento() {
           <Stack.Screen name="clientes" options={{ title: tr('Clientes') }} />
           <Stack.Screen name="fornecedores" options={{ title: tr('Fornecedores') }} />
           <Stack.Screen name="fornecedor/editar" options={{ title: tr('Fornecedor'), presentation: 'modal' }} />
+          <Stack.Screen name="impostos" options={{ title: tr('Impostos') }} />
           <Stack.Screen name="venda/nova" options={{ title: tr('Nova venda'), presentation: 'modal' }} />
           <Stack.Screen name="venda/[id]" options={{ title: tr('Venda') }} />
           <Stack.Screen name="produtos/editar" options={{ title: tr('Produto'), presentation: 'modal' }} />
@@ -189,7 +190,8 @@ function Carregamento() {
           <Stack.Screen name="usuarios/editar" options={{ title: tr('Usuário') }} />
           <Stack.Screen name="trocar-empresa" options={{ title: tr('Trocar de empresa') }} />
           <Stack.Screen name="empresas" options={{ title: tr('Empresas') }} />
-          <Stack.Screen name="acessos" options={{ title: tr('Controle de acessos') }} />
+          <Stack.Screen name="acessos/index" options={{ title: tr('Níveis de acesso') }} />
+          <Stack.Screen name="acessos/nivel" options={{ title: tr('Nível de acesso') }} />
           <Stack.Screen name="senha" options={{ title: tr('Trocar senha'), presentation: 'modal' }} />
         </Stack>
   );

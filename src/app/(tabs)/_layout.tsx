@@ -44,15 +44,15 @@ export default function TabsLayout() {
     >
       <Tabs.Screen name="index" options={{ title: tr('Painel'), tabBarIcon: icone('speedometer-outline', 'speedometer') }} />
       {/* sem href a aba não aparece */}
-      <Tabs.Screen name="vendas" options={{ title: tr('Vendas'), tabBarIcon: icone('cart-outline', 'cart'), ...(!pode('vendas') && { href: null }) }} />
-      <Tabs.Screen name="produtos" options={{ title: tr('Produtos'), tabBarIcon: icone('cube-outline', 'cube'), ...(!pode('produtos') && { href: null }) }} />
+      <Tabs.Screen name="vendas" options={{ title: tr('Vendas'), tabBarIcon: icone('cart-outline', 'cart'), ...(!pode('vendas.ver') && { href: null }) }} />
+      <Tabs.Screen name="produtos" options={{ title: tr('Produtos'), tabBarIcon: icone('cube-outline', 'cube'), ...(!pode('produtos.ver') && { href: null }) }} />
       <Tabs.Screen name="ordens" options={{ title: tr('Ordens'), tabBarIcon: icone('construct-outline', 'construct'), ...(!usaOrdens && { href: null }) }} />
       <Tabs.Screen
         name="agenda"
         options={{
           title: tr('Agenda'),
           tabBarIcon: icone('calendar-outline', 'calendar'),
-          ...(!pode('agenda') && { href: null }),
+          ...(!pode('agenda.ver') && { href: null }),
           tabBarBadge: pendentesHoje || undefined,
           tabBarBadgeStyle: { backgroundColor: colors.primary, color: colors.bg, fontWeight: '800' },
         }}

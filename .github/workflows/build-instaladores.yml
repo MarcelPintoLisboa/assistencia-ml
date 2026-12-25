@@ -289,7 +289,8 @@ jobs:
     name: iPhone (IPA)
     needs: verificar
     if: needs.verificar.outputs.gerar == 'sim'
-    # os Macs do GitHub às vezes ficam sem vaga: não derruba a versão, e há uma segunda tentativa abaixo
+    # O GitHub desiste depois de 15 min sem Mac livre ("not acquired by Runner"): não derruba a versão, e há
+    # mais duas tentativas abaixo, a primeira delas nos Macs Intel, que têm fila própria
     continue-on-error: true
     outputs:
       ok: ${{ steps.fim.outputs.ok }}
@@ -466,6 +467,18 @@ jobs:
     needs: [verificar, ios]
     if: ${{ !cancelled() && needs.verificar.outputs.gerar == 'sim' && needs.ios.outputs.ok != 'sim' }}
     continue-on-error: true
+    runs-on: macos-26-intel # mesmo macOS e Xcode, mais lento
+    timeout-minutes: 120
+    outputs:
+      ok: ${{ steps.fim.outputs.ok }}
+    env: *ios_env
+    steps: *ios_passos
+
+  ios-terceira-tentativa:
+    name: iPhone (IPA), 3ª tentativa
+    needs: [verificar, ios, ios-segunda-tentativa]
+    if: ${{ !cancelled() && needs.verificar.outputs.gerar == 'sim' && needs.ios.outputs.ok != 'sim' && needs.ios-segunda-tentativa.outputs.ok != 'sim' }}
+    continue-on-error: true
     runs-on: macos-26
     timeout-minutes: 90
     outputs:
@@ -506,7 +519,7 @@ jobs:
 
   release-ios:
     name: Anexar IPA à Release
-    needs: [verificar, release, ios, ios-segunda-tentativa]
+    needs: [verificar, release, ios, ios-segunda-tentativa, ios-terceira-tentativa]
     if: ${{ !cancelled() && needs.release.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -516,11 +529,11 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
       V: ${{ needs.verificar.outputs.v }}
-      PRONTO: ${{ needs.ios.outputs.ok == 'sim' || needs.ios-segunda-tentativa.outputs.ok == 'sim' }}
+      PRONTO: ${{ needs.ios.outputs.ok == 'sim' || needs.ios-segunda-tentativa.outputs.ok == 'sim' || needs.ios-terceira-tentativa.outputs.ok == 'sim' }}
     steps:
       - name: Avisar se o IPA não saiu
         if: env.PRONTO != 'true'
-        run: echo "::warning::O IPA não foi gerado nas duas tentativas. O APK e o Windows estão publicados. Para tentar de novo, rode o workflow manualmente (o IPA fica em Artifacts)."
+        run: echo "::warning::O IPA não foi gerado nas três tentativas. O APK e o Windows estão publicados. Para tentar de novo, abra esta execução e use Re-run failed jobs."
       - uses: actions/download-artifact@v8
         if: env.PRONTO == 'true'
         with:

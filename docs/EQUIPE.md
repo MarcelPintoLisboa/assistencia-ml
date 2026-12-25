@@ -12,7 +12,9 @@ O script `supabase/migrations/20261226_ordens_opcionais.sql` torna a ordem de se
 
 O script `supabase/migrations/20261227_fornecedores.sql` cria o cadastro de fornecedores e o fornecedor (opcional) de cada produto.
 
-O script `supabase/migrations/20261228_controle_de_acessos.sql` ativa o controle de acessos (ver abaixo). Começa com tudo liberado.
+O script `supabase/migrations/20261228_controle_de_acessos.sql` prepara o controle de acessos da 1.16. Rode em seguida `20261229_impostos.sql` e `20261230_niveis_de_acesso.sql`, que ativa os níveis de acesso (ver abaixo).
+
+O script `supabase/migrations/20261229_impostos.sql` cria o cadastro de impostos estaduais e federais e guarda em cada venda quanto do total é de cada um. O total da venda não muda.
 
 Depois do 20261225, **não rode de novo** o 20261124 nem o 20261224: eles trazem as regras antigas. Quem já usava o app e tinha dados vira automaticamente dono e administrador da própria empresa.
 
@@ -43,6 +45,7 @@ Uma linha por pessoa **e** empresa.
 | `email` | login da pessoa |
 | `nome` | nome mostrado no app |
 | `admin` | `true` = administrador da empresa, `false` = usuário |
+| `nivel` | nível de acesso (`assistencia_niveis.id`); vazio = padrão |
 | `ativo` | `false` = acesso desativado |
 | `trocar_senha` | `true` = ainda usa a senha provisória |
 | `owner_id` | empresa (`assistencia_cad_empresas.id`) |
@@ -50,28 +53,30 @@ Uma linha por pessoa **e** empresa.
 
 O dono da empresa e o administrador geral não podem ser rebaixados nem removidos.
 
-## Permissões
+## Permissões e níveis de acesso
 
-| Ação | Admin geral | Admin da empresa | Usuário |
-|---|---|---|---|
-| OS, clientes, agenda, vendas, documentos e etiquetas | ✔ | ✔ | ✔ |
-| Cadastrar e editar produtos | ✔ | ✔ | ✔ (sem ver o custo) |
-| Cadastrar e editar fornecedores | ✔ | ✔ | ✔ |
-| Excluir fornecedor (só sem produtos) | ✔ | ✔ | — |
-| Excluir produto (exclusão lógica), cancelar venda | ✔ | ✔ | — |
-| Indicadores, custo e margem | ✔ | ✔ | — |
-| Empresa (nome e logo), modelos de etiqueta | ✔ | ✔ | — |
-| Adicionar e remover usuários da própria empresa | ✔ | ✔ | — |
-| Entrar em todas as empresas, criar e excluir empresas | ✔ | — | — |
-| Gerar nova senha provisória | ✔ | ✔ (quem só usa as empresas dele) | — |
+- **Administrador geral** e **administrador da empresa** fazem tudo na empresa. Só eles cadastram usuários, níveis e impostos e alteram os dados da empresa. Só o geral cria e exclui empresas.
+- As outras pessoas têm um **nível de acesso** em cada empresa. Sem escolher um, vale o nível **Usuário (padrão)**.
 
-### Controle de acessos
+Em **Menu/Configurações → Níveis de acesso** (só administradores), o administrador cria níveis (há modelos de Vendedor, Estoquista, Técnico e Só consulta), altera o padrão e liga ou desliga cada ação. O nível de cada pessoa é escolhido no cadastro dela, em **Usuários**.
 
-Em **Menu/Configurações → Controle de acessos**, que só o administrador vê, dá para bloquear funções para os usuários comuns: vendas, produtos, exportar e importar produtos, indicadores de produtos, tipos, fornecedores, clientes, agenda e ordens de serviço. Vale para todos os usuários comuns da empresa aberta; administradores sempre acessam tudo. A tabela acima mostra o que cada um pode fazer com tudo liberado.
+| Área | Ações | O padrão não pode |
+|---|---|---|
+| Vendas | ver, registrar, dar desconto, cancelar, ver faturamento e indicadores | cancelar, ver faturamento e indicadores |
+| Produtos | ver, cadastrar, editar, ajustar estoque, ver custo/margem/lucro, exportar e importar, indicadores, excluir | ver custo, excluir |
+| Tipos | cadastrar e editar, excluir | excluir |
+| Fornecedores | ver, cadastrar e editar, excluir (só sem produtos) | excluir |
+| Clientes | ver, cadastrar e editar, excluir | — |
+| Agenda | ver, criar/editar/concluir, excluir | — |
+| Ordens de serviço | ver, abrir e editar, mudar a situação, modelos de etiqueta, excluir | modelos de etiqueta |
 
-A lista fica em `assistencia_loja.bloqueios`, e o banco só aceita mudança feita por administrador. O bloqueio das telas é feito pelo app, não pelas regras do banco. Quem está com o app aberto vê a mudança ao abrir de novo.
+A primeira ação de cada área abre a área: sem ela, as outras não valem. Quem está com o app aberto vê a mudança ao abrir de novo.
 
-No banco, os acessos só mudam pela função `assistencia_definir_acessos`, que confere essas regras. O app envia a empresa aberta no cabeçalho `x-empresa` e a função `assistencia_dono` confere se a pessoa tem acesso a ela; sem acesso, o banco não devolve nem grava nada. As demais permissões da tabela acima são aplicadas pelo app.
+**No banco** (script `20261230_niveis_de_acesso.sql`; tabela `assistencia_niveis`, coluna `assistencia_usuarios.nivel`): cadastrar, alterar, excluir e cancelar sem permissão é recusado. **Só no app**: esconder telas, custo e lucro, bloquear desconto, tipos novos e a diferença entre editar um produto e só ajustar o estoque. Os dados da empresa continuam sendo enviados ao aparelho de todos os usuários dela.
+
+Os bloqueios da versão 1.16 (`assistencia_loja.bloqueios`) viram o nível padrão da empresa quando o script é rodado.
+
+No banco, os acessos só mudam pelas funções `assistencia_definir_acessos` e `assistencia_definir_acessos_e_niveis`, que conferem essas regras. O app envia a empresa aberta no cabeçalho `x-empresa` e a função `assistencia_dono` confere se a pessoa tem acesso a ela; sem acesso, o banco não devolve nem grava nada.
 
 ## Exclusão lógica de produtos
 

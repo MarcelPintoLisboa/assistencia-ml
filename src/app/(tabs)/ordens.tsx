@@ -18,7 +18,7 @@ export default function Ordens() {
   const desktop = useDesktop();
   const deitado = useDeitado();
   const params = useLocalSearchParams<{ filtro?: string }>();
-  const { ordens, cliente } = useDados();
+  const { ordens, cliente, pode } = useDados();
   const [busca, setBusca] = useState('');
   // o filtro fica no endereço da tela, para o menu marcar o item certo
   const filtro = (params.filtro as Filtro) || 'abertas';
@@ -85,11 +85,11 @@ export default function Ordens() {
         }
         ListEmptyComponent={
           <Vazio icon="construct-outline" texto={tr('Nenhuma ordem encontrada neste filtro.')}>
-            <Botao label={tr('Nova ordem de serviço')} icon="add" onPress={() => router.push('/ordem/nova')} />
+            {pode('ordens.editar') && <Botao label={tr('Nova ordem de serviço')} icon="add" onPress={() => router.push('/ordem/nova')} />}
           </Vazio>
         }
       />
-      <Fab label={tr('Nova OS (F2)')} onPress={() => router.push('/ordem/nova')} />
+      {pode('ordens.editar') && <Fab label={tr('Nova OS (F2)')} onPress={() => router.push('/ordem/nova')} />}
     </View>
   );
 }

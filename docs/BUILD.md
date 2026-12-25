@@ -9,7 +9,7 @@ Um único workflow faz tudo: `.github/workflows/build-instaladores.yml` (**Gerar
 - **Push sem mudar a versão:** só verifica o projeto (tipos, lint, pacote do app e projeto nativo). Nada é publicado.
 - **Manual:** GitHub → aba **Actions** → *Gerar versão* → **Run workflow**. Os arquivos ficam em **Artifacts**.
 
-Se os Macs do GitHub estiverem sem vaga, o APK e o Windows saem do mesmo jeito e o iPhone tem uma segunda tentativa automática: **não cancele** a execução. Para outra falha passageira, abra a execução e use **Re-run failed jobs**.
+Se os Macs do GitHub estiverem sem vaga, o APK e o Windows saem do mesmo jeito e o iPhone tem mais duas tentativas automáticas (a primeira nos Macs Intel, que têm fila própria): **não cancele** a execução, mesmo que ela passe de uma hora. O aviso `The job was not acquired by Runner of type hosted` é isso: o GitHub esperou 15 minutos por um Mac livre e desistiu; não é erro do app. Para outra falha passageira, abra a execução e use **Re-run failed jobs**.
 
 Funciona **sem configurar nada**:
 

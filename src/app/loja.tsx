@@ -3,7 +3,9 @@ import { Image } from 'expo-image';
 import { router, Stack } from 'expo-router';
 import { useState } from 'react';
 import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, Switch, Text, View } from 'react-native';
+import { CampoDocumento } from '../components/CampoDocumento';
 import { FaltaPreencher, useObrigatorios } from '../components/Obrigatorios';
+import { erroDocumento } from '../lib/cpfCnpj';
 import { OpcaoOrdens } from '../components/OpcaoOrdens';
 import { Botao, Campo, Card, Titulo } from '../components/ui';
 import { LOJA_PADRAO } from '../lib/documentos';
@@ -16,7 +18,10 @@ import { tr } from '../lib/idioma';
 export default function Loja() {
   const { loja, salvarLoja, ehAdmin } = useDados();
   const [l, setL] = useState<DadosLoja>(loja);
-  const obrigatorios = useObrigatorios({ nome: !l.nome?.trim() && { nome: tr('Nome da empresa'), msg: tr('Informe o nome da empresa.') } });
+  const obrigatorios = useObrigatorios({
+    nome: !l.nome?.trim() && { nome: tr('Nome da empresa'), msg: tr('Informe o nome da empresa.') },
+    documento: !!erroDocumento(l.documento, loja.documento, 'cnpj') && { nome: 'CNPJ', msg: erroDocumento(l.documento, loja.documento, 'cnpj') },
+  });
   if (!ehAdmin) {
     return (
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 12 }}>
@@ -85,7 +90,7 @@ export default function Loja() {
           <Campo label={tr('Telefone')} value={l.telefone} onChangeText={(t) => set('telefone', t)} keyboardType="phone-pad" />
           <Campo label={tr('E-mail')} value={l.email} onChangeText={(t) => set('email', t)} autoCapitalize="none" keyboardType="email-address" />
           <Campo label="Instagram" value={l.instagram} onChangeText={(t) => set('instagram', t)} autoCapitalize="none" />
-          <Campo label={tr('CNPJ (opcional)')} value={l.documento} onChangeText={(t) => set('documento', t)} keyboardType="numbers-and-punctuation" />
+          <CampoDocumento label={tr('CNPJ (opcional)')} tipo="cnpj" valor={l.documento} onChange={(t) => set('documento', t)} erro={obrigatorios.erro('documento')} />
         </Card>
 
         <Titulo>{tr('Ordens de serviço')}</Titulo>

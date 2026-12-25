@@ -52,9 +52,10 @@ const inicioPeriodo = (p: Periodo) => {
 const baixo = (p: Produto) => p.estoque > 0 && p.estoque <= p.estoqueMinimo;
 const pct = (v: number, t: number) => (t > 0 ? Math.round((v / t) * 100) : 0);
 
-/** Indicadores de produtos com filtros pelos campos do cadastro. Custo e lucro só para administradores. */
+/** Indicadores de produtos com filtros pelos campos do cadastro. Custo e lucro só para quem tem a permissão. */
 export default function IndicadoresProdutos() {
-  const { produtos: todos, tipos, tipo, vendas, ehAdmin } = useDados();
+  const { produtos: todos, tipos, tipo, vendas, pode } = useDados();
+  const verCusto = pode('produtos.custo');
   const desktop = useDesktop();
   const produtos = useMemo(() => todos.filter((p) => !p.excluido), [todos]);
   const [f, setF] = useState(FILTROS_INICIAIS);
@@ -245,8 +246,8 @@ export default function IndicadoresProdutos() {
         <Kpi icon="layers-outline" label={tr('Unidades em estoque')} valor={String(r.unidades)} />
         <Kpi icon="pricetag-outline" label={tr('Valor em estoque (venda)')} valor={fmtMoeda(r.valorVenda)} pequeno />
         <Kpi icon="calculator-outline" label={tr('Preço médio')} valor={fmtMoeda(r.precoMedio)} pequeno />
-        {ehAdmin && <Kpi icon="wallet-outline" label={tr('Custo em estoque')} valor={fmtMoeda(r.valorCusto)} pequeno />}
-        {ehAdmin && (
+        {verCusto && <Kpi icon="wallet-outline" label={tr('Custo em estoque')} valor={fmtMoeda(r.valorCusto)} pequeno />}
+        {verCusto && (
           <Kpi icon="trending-up-outline" label={tr('Margem potencial')} valor={fmtMoeda(r.valorVenda - r.valorCusto)} detalhe={tr('{0}% do valor de venda', pct(r.valorVenda - r.valorCusto, r.valorVenda))} pequeno />
         )}
         <Kpi icon="alert-circle-outline" label={tr('Estoque baixo')} valor={String(r.baixos)} cor={r.baixos ? colors.warning : undefined} />
@@ -258,7 +259,7 @@ export default function IndicadoresProdutos() {
       <View style={st.kpis}>
         <Kpi icon="cart-outline" label={tr('Unidades vendidas')} valor={String(r.unVendidas)} />
         <Kpi icon="cash-outline" label={tr('Faturamento')} valor={fmtMoeda(r.faturamento)} pequeno />
-        {ehAdmin && <Kpi icon="stats-chart-outline" label={tr('Lucro')} valor={fmtMoeda(r.lucro)} detalhe={tr('{0}% de margem', pct(r.lucro, r.faturamento))} pequeno />}
+        {verCusto && <Kpi icon="stats-chart-outline" label={tr('Lucro')} valor={fmtMoeda(r.lucro)} detalhe={tr('{0}% de margem', pct(r.lucro, r.faturamento))} pequeno />}
         <Kpi icon="hourglass-outline" label={tr('Parados (sem venda)')} valor={String(r.parados.length)} detalhe={tr('com estoque e nenhuma venda no período')} />
       </View>
 

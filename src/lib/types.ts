@@ -18,7 +18,7 @@ export interface Cliente {
   telefone: string;
   email: string;
   endereco: string;
-  /** CPF / CNPJ / RG */
+  /** CPF ou CNPJ (cadastros antigos podem ter RG) */
   documento?: string;
   notas: string;
   criadoEm: string;
@@ -126,6 +126,26 @@ export interface Fornecedor {
   criadoEm: string;
 }
 
+export type EsferaImposto = 'estadual' | 'federal';
+
+/** Imposto que a venda separa do total (tabela assistencia_impostos) */
+export interface Imposto {
+  id: string;
+  nome: string;
+  esfera: EsferaImposto;
+  /** 7.6 = 7,6% */
+  percentual: number;
+  criadoEm: string;
+}
+
+/** Imposto como ficou na venda: não muda se o cadastro mudar depois */
+export interface ImpostoVenda {
+  nome: string;
+  esfera: EsferaImposto;
+  percentual: number;
+  valor: number;
+}
+
 /** Tipo de produto, cadastrado pela empresa (tabela assistencia_tipos) */
 export interface TipoProduto {
   id: string;
@@ -163,6 +183,8 @@ export interface Produto {
   produto3d?: boolean;
   /** Id do Fornecedor. null = sem fornecedor; undefined = coluna ainda não existe na nuvem */
   fornecedorId?: string | null;
+  /** Ids dos impostos do produto. null = todos os cadastrados; undefined = coluna ainda não existe na nuvem */
+  impostos?: string[] | null;
 }
 
 /** Campos da "Ficha técnica de entrada" em papel. Nenhum é obrigatório. */
@@ -197,6 +219,8 @@ export interface Membro {
   nome: string;
   /** true = administrador; false = usuário comum */
   admin: boolean;
+  /** Nível de acesso (assistencia_niveis); null = nível padrão "Usuário" */
+  nivel: string | null;
   ativo: boolean;
   /** Dono da loja (não pode ser alterado nem removido) */
   dono: boolean;
@@ -228,6 +252,10 @@ export interface ItemVenda {
   qtd: number;
   precoUnit: number;
   custoUnit: number;
+  /** Valor bruto do item na venda, já com a parte dele no desconto. undefined = venda anterior aos impostos */
+  valorFinal?: number;
+  /** Quanto do valorFinal é imposto */
+  valorImpostos?: number;
 }
 
 export type FormaPagamento = 'pix' | 'dinheiro' | 'debito' | 'credito' | 'parcelado';
@@ -244,6 +272,8 @@ export interface Venda {
   parcelas: number;
   garantiaDias: number;
   observacoes: string;
+  /** Impostos que já estão dentro do total. undefined = venda anterior ao cadastro de impostos */
+  impostos?: ImpostoVenda[];
   status: 'concluida' | 'cancelada';
 }
 
@@ -281,6 +311,7 @@ export interface AppData {
   agendamentos: Agendamento[];
   tipos: TipoProduto[];
   fornecedores: Fornecedor[];
+  impostos: Imposto[];
   produtos: Produto[];
   vendas: Venda[];
   proximoNumero: number;
@@ -309,6 +340,4 @@ export interface DadosLoja {
   termoVenda: string;
   /** A empresa usa ordens de serviço? undefined = coluna ainda não existe no banco (script 20261226): mostra, como antes */
   usaOrdens?: boolean;
-  /** Funcionalidades bloqueadas para usuários comuns (ver lib/acessos). undefined = coluna ainda não existe no banco (script 20261228) */
-  bloqueios?: string[];
 }

@@ -15,11 +15,14 @@ type Copia = Preferencias & { userId?: string; pendente?: boolean };
 
 const CHAVE = '@assistencia-ml/preferencias-v1';
 const CAMPO = 'assistencia_preferencias';
-const PADRAO: Preferencias = { tema: 'escuro', idioma: 'pt' };
+const PADRAO: Preferencias = { tema: 'claro', idioma: 'pt' };
+
+// Até a 1.16 o app abria no escuro e gravava isso mesmo sem a pessoa escolher. Só vale o escuro gravado com esta versão.
+const VERSAO = 2;
 
 const validar = (v: unknown): Preferencias => {
-  const p = (v ?? {}) as Partial<Preferencias>;
-  return { tema: p.tema === 'claro' ? 'claro' : PADRAO.tema, idioma: p.idioma === 'en' ? 'en' : PADRAO.idioma };
+  const p = (v ?? {}) as Partial<Preferencias> & { versao?: number };
+  return { tema: p.tema === 'escuro' && p.versao === VERSAO ? 'escuro' : PADRAO.tema, idioma: p.idioma === 'en' ? 'en' : PADRAO.idioma };
 };
 const iguais = (a: Preferencias, b: Preferencias) => a.tema === b.tema && a.idioma === b.idioma;
 
@@ -59,7 +62,7 @@ export function PreferenciasProvider({ children }: { children: React.ReactNode }
     copia.current = c;
     aplicar(c);
     setPrefs((p) => (iguais(p, c) ? p : { tema: c.tema, idioma: c.idioma }));
-    AsyncStorage.setItem(CHAVE, JSON.stringify(c)).catch(() => {});
+    AsyncStorage.setItem(CHAVE, JSON.stringify({ ...c, versao: VERSAO })).catch(() => {});
   }, []);
 
   // manda a escolha para o login; se falhar (sem internet), tenta de novo na próxima vez que abrir
@@ -69,7 +72,7 @@ export function PreferenciasProvider({ children }: { children: React.ReactNode }
     try {
       while (copia.current.pendente) {
         const c = copia.current;
-        const { error } = await supabase.auth.updateUser({ data: { [CAMPO]: { tema: c.tema, idioma: c.idioma } } });
+        const { error } = await supabase.auth.updateUser({ data: { [CAMPO]: { tema: c.tema, idioma: c.idioma, versao: VERSAO } } });
         if (error) break;
         if (copia.current === c) usar({ ...c, pendente: false });
       }

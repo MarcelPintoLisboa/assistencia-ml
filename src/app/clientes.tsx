@@ -9,7 +9,7 @@ import { colors, criarEstilos, radius } from '../theme';
 import { tr } from '../lib/idioma';
 
 export default function Clientes() {
-  const { clientes, ordens, vendas, usaOrdens } = useDados();
+  const { clientes, ordens, vendas, usaOrdens, pode } = useDados();
   const g = useGrade();
   const deitado = useDeitado();
   const [busca, setBusca] = useState('');
@@ -68,11 +68,11 @@ export default function Clientes() {
         }}
         ListEmptyComponent={
           <Vazio icon="people-outline" texto={tr('Nenhum cliente cadastrado ainda.')}>
-            <Botao label={tr('Cadastrar cliente')} icon="person-add" onPress={() => router.push('/cliente/novo')} />
+            {pode('clientes.editar') && <Botao label={tr('Cadastrar cliente')} icon="person-add" onPress={() => router.push('/cliente/novo')} />}
           </Vazio>
         }
       />
-      <Fab icon="person-add" label={tr('Novo cliente (F4)')} onPress={() => router.push('/cliente/novo')} />
+      {pode('clientes.editar') && <Fab icon="person-add" label={tr('Novo cliente (F4)')} onPress={() => router.push('/cliente/novo')} />}
     </View>
   );
 }

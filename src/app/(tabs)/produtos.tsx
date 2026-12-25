@@ -23,7 +23,7 @@ export default function Produtos() {
   const g = useGrade();
   const desktop = useDesktop();
   const deitado = useDeitado();
-  const { produtos: todos, tipos, tipo, fornecedores, fornecedor, ehAdmin, loja, removerProdutos, importarProdutos, pode } = useDados();
+  const { produtos: todos, tipos, tipo, fornecedores, fornecedor, loja, removerProdutos, importarProdutos, pode } = useDados();
   const { empresa } = useConta();
   const nomeEmpresa = loja.nome || empresa;
   // produtos excluídos (exclusão lógica) não aparecem
@@ -34,7 +34,7 @@ export default function Produtos() {
   const [condicao, setCondicao] = useState<'todas' | 'novo' | 'usado'>('todas');
   /** 'todos', 'sem' (sem fornecedor) ou o id de um fornecedor */
   const [filtroFornecedor, setFiltroFornecedor] = useState('todos');
-  const filtraFornecedor = pode('fornecedores') && fornecedores.length > 0;
+  const filtraFornecedor = pode('fornecedores.ver') && fornecedores.length > 0;
   // fornecedor excluído enquanto estava escolhido: volta a mostrar todos
   const fornecedorAtivo = filtraFornecedor && (filtroFornecedor === 'sem' || fornecedor(filtroFornecedor)) ? filtroFornecedor : 'todos';
   const novos = produtos.filter((p) => !p.usado).length;
@@ -88,7 +88,7 @@ export default function Produtos() {
     setOcupado(tr('Exportando…'));
     let salvou = false;
     try {
-      salvou = await salvarJson(nomeDoArquivo(nomeEmpresa), montarArquivo(escolhidos, tipos, pode('fornecedores') ? fornecedores : [], nomeEmpresa, ehAdmin));
+      salvou = await salvarJson(nomeDoArquivo(nomeEmpresa), montarArquivo(escolhidos, tipos, pode('fornecedores.ver') ? fornecedores : [], nomeEmpresa, pode('produtos.custo')));
     } catch (e) {
       Alert.alert(tr('Não foi possível exportar'), mensagemErro(e));
     } finally {
@@ -96,7 +96,7 @@ export default function Produtos() {
     }
     if (!salvou) return;
     setMarcados(null);
-    if (!ehAdmin) return Alert.alert(tr('Arquivo exportado'), tr('{0} produto(s) no arquivo.', ids.length));
+    if (!pode('produtos.excluir')) return Alert.alert(tr('Arquivo exportado'), tr('{0} produto(s) no arquivo.', ids.length));
     // só pergunta depois de o arquivo existir, para nunca remover algo que não foi salvo
     Alert.alert(
       tr('Remover do app?'),
@@ -155,15 +155,15 @@ export default function Produtos() {
   const topo = (
     <>
       <View style={g.conteudo}>
-        <CabecalhoTela titulo={tr('Produtos')} botao={marcados ? undefined : { label: tr('Novo produto'), icon: 'add', onPress: () => router.push('/produtos/editar') }} />
+        <CabecalhoTela titulo={tr('Produtos')} botao={marcados || !pode('produtos.cadastrar') ? undefined : { label: tr('Novo produto'), icon: 'add', onPress: () => router.push('/produtos/editar') }} />
         <View style={{ marginBottom: 10, gap: 10 }}>
           {!deitado && resumo}
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             {/* celular deitado: resumo na mesma linha dos botões, para sobrar altura para a lista */}
             {deitado && <View style={{ flex: 1 }}>{resumo}</View>}
-            {pode('arquivo_produtos') && <Atalho icone="share-outline" label={tr('Exportar')} justo={deitado} ativo={!!marcados} onPress={() => setMarcados(marcados ? null : new Set())} />}
-            {pode('arquivo_produtos') && <Atalho icone="download-outline" label={tr('Importar')} justo={deitado} onPress={importar} />}
-            {pode('indicadores_produtos') && <Atalho icone="bar-chart-outline" label={tr('Indicadores')} justo={deitado} onPress={() => router.push('/produtos/indicadores')} />}
+            {pode('produtos.arquivo') && <Atalho icone="share-outline" label={tr('Exportar')} justo={deitado} ativo={!!marcados} onPress={() => setMarcados(marcados ? null : new Set())} />}
+            {pode('produtos.arquivo') && <Atalho icone="download-outline" label={tr('Importar')} justo={deitado} onPress={importar} />}
+            {pode('produtos.indicadores') && <Atalho icone="bar-chart-outline" label={tr('Indicadores')} justo={deitado} onPress={() => router.push('/produtos/indicadores')} />}
           </View>
           {!!marcados && (
             <View style={st.escolha}>
@@ -260,7 +260,7 @@ export default function Produtos() {
                   <Badge label={p.estoque <= 0 ? tr('Sem estoque') : tr('{0} un.', p.estoque)} color={p.estoque <= 0 ? colors.critical : baixo ? colors.warning : colors.primary} icon={baixo ? 'alert-circle' : 'cube-outline'} />
                   {p.usado ? <Badge label={tr('Usado')} color={colors.seriesOut} icon="refresh-outline" /> : <Badge label={tr('Novo')} color={colors.good} icon="sparkles-outline" />}
                   {p.produto3d && <Badge label="3D" color={colors.neon} icon="cube" />}
-                  {ehAdmin && <Text style={{ color: colors.textSec, fontSize: 12 }}>{tr('Custo ')}{fmtMoeda(p.custo)}{tr(' · margem ')}{margem}%</Text>}
+                  {pode('produtos.custo') && <Text style={{ color: colors.textSec, fontSize: 12 }}>{tr('Custo ')}{fmtMoeda(p.custo)}{tr(' · margem ')}{margem}%</Text>}
                 </View>
               </View>
               {desktop && <Text style={st.preco}>{fmtMoeda(p.preco)}</Text>}
@@ -278,7 +278,7 @@ export default function Produtos() {
         }}
         ListEmptyComponent={
           <Vazio icon="cube-outline" texto={produtos.length ? tr('Nenhum produto encontrado.') : tr('Nenhum produto cadastrado.')}>
-            <Botao label={tr('Cadastrar produto')} icon="add" onPress={() => router.push('/produtos/editar')} />
+            {pode('produtos.cadastrar') && <Botao label={tr('Cadastrar produto')} icon="add" onPress={() => router.push('/produtos/editar')} />}
           </Vazio>
         }
       />

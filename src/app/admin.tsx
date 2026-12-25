@@ -15,11 +15,11 @@ import { tr } from '../lib/idioma';
 type Periodo = 'hoje' | '7d' | 'mes' | '6m';
 
 export default function Admin() {
-  const { ehAdmin } = useDados();
+  const { pode } = useDados();
   return (
     <>
       <Stack.Screen options={{ title: tr('Painel do administrador') }} />
-      {ehAdmin ? (
+      {pode('vendas.indicadores') ? (
         <Indicadores />
       ) : (
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 12 }}>
@@ -28,7 +28,7 @@ export default function Admin() {
           </View>
           <Text style={st.h}>{tr('Área restrita')}</Text>
           <Text style={{ color: colors.textSec, textAlign: 'center', lineHeight: 20 }}>
-            {tr('Os indicadores de vendas, custos e lucro são visíveis apenas para administradores.')}
+            {tr('Seu nível de acesso não permite ver os indicadores de vendas.')}
           </Text>
         </View>
       )}
@@ -37,7 +37,7 @@ export default function Admin() {
 }
 
 function Indicadores() {
-  const { vendas, produtos: todos, tipo, ordens, loja, usaOrdens } = useDados();
+  const { vendas, produtos: todos, tipo, ordens, loja, usaOrdens, pode } = useDados();
   const produtos = todos.filter((p) => !p.excluido);
   const [periodo, setPeriodo] = useState<Periodo>('mes');
 
@@ -146,7 +146,7 @@ function Indicadores() {
 
       <View style={st.kpis}>
         <Kpi icon="cash-outline" label={tr('Faturamento')} valor={fmtMoeda(dados.faturamento)} destaque />
-        <Kpi icon="trending-up-outline" label={tr('Lucro bruto · {0}%', dados.margem.toFixed(0))} valor={fmtMoeda(dados.lucro)} />
+        {pode('produtos.custo') && <Kpi icon="trending-up-outline" label={tr('Lucro bruto · {0}%', dados.margem.toFixed(0))} valor={fmtMoeda(dados.lucro)} />}
         <Kpi icon="receipt-outline" label={tr('Vendas')} valor={`${dados.qtd}`} sub={tr('{0} itens', dados.unidades)} />
         <Kpi icon="pricetag-outline" label={tr('Ticket médio')} valor={fmtMoeda(dados.ticket)} />
         {usaOrdens && <Kpi icon="construct-outline" label={tr('Serviços entregues')} valor={fmtMoeda(dados.servicos)} />}

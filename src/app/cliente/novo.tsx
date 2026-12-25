@@ -1,7 +1,9 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView } from 'react-native';
+import { CampoDocumento } from '../../components/CampoDocumento';
 import { FaltaPreencher, useObrigatorios } from '../../components/Obrigatorios';
+import { erroDocumento } from '../../lib/cpfCnpj';
 import { Botao, Campo, Card } from '../../components/ui';
 import { useDados } from '../../lib/store';
 import { tr } from '../../lib/idioma';
@@ -17,7 +19,7 @@ export default function NovoCliente() {
   const [documento, setDocumento] = useState(atual?.documento ?? '');
   const [notas, setNotas] = useState(atual?.notas ?? '');
 
-  const obrigatorios = useObrigatorios({ nome: !nome.trim() && { nome: tr('Nome do cliente') } });
+  const obrigatorios = useObrigatorios({ nome: !nome.trim() && { nome: tr('Nome do cliente') }, documento: !!erroDocumento(documento, atual?.documento) && { nome: tr('CPF / CNPJ'), msg: erroDocumento(documento, atual?.documento) } });
 
   const salvar = async () => {
     if (!obrigatorios.conferir()) return;
@@ -33,7 +35,7 @@ export default function NovoCliente() {
           <Campo label={tr('Nome *')} value={nome} onChangeText={setNome} placeholder={tr('Nome completo')} autoFocus={!atual} erro={obrigatorios.erro('nome')} />
           <Campo label={tr('Telefone / WhatsApp')} value={telefone} onChangeText={setTelefone} keyboardType="phone-pad" placeholder="(00) 00000-0000" />
           <Campo label={tr('E-mail')} value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" />
-          <Campo label={tr('CPF / CNPJ / RG')} value={documento} onChangeText={setDocumento} keyboardType="numbers-and-punctuation" placeholder={tr('Sai nas fichas e no orçamento')} />
+          <CampoDocumento label={tr('CPF / CNPJ')} valor={documento} onChange={setDocumento} erro={obrigatorios.erro('documento')} />
           <Campo label={tr('Endereço')} value={endereco} onChangeText={setEndereco} placeholder={tr('Para visitas técnicas')} />
           <Campo label={tr('Observações')} value={notas} onChangeText={setNotas} multiline />
         </Card>

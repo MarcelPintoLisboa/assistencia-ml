@@ -1,12 +1,13 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, ScrollView, Text } from 'react-native';
-import { EscolhaEmpresas } from '../../components/EscolhaEmpresas';
+import { acessoDe, type Escolha, EscolhaEmpresas, escolhaDe } from '../../components/EscolhaEmpresas';
 import { Botao, Card, Titulo } from '../../components/ui';
 import {
-  ADMIN_PRINCIPAL, alterarMembro, definirAcessos, gerarSenhaProvisoria, listarAcessosDe, listarEmpresas, type Papel,
+  ADMIN_PRINCIPAL, alterarMembro, definirAcessos, gerarSenhaProvisoria, listarAcessosDe, listarEmpresas, listarNiveis,
   redefinirSenha, useConta,
 } from '../../lib/conta';
+import type { Nivel } from '../../lib/acessos';
 import { mensagemErro } from '../../lib/supabase';
 import type { Empresa, Membro } from '../../lib/types';
 import { colors } from '../../theme';
@@ -14,23 +15,21 @@ import { tr } from '../../lib/idioma';
 
 type Acesso = Membro & { empresa: string };
 
-const papelDe = (a: Acesso | undefined): Papel => (!a ? 'nenhum' : a.admin ? 'admin' : 'usuario');
-
 // Usuário já cadastrado: empresas em que entra, permissão em cada uma, senha provisória e desativação.
 export default function EditarUsuario() {
   const { ehAdmin, email: meuEmail } = useConta();
   const { email = '', empresa = '' } = useLocalSearchParams<{ email: string; empresa: string }>();
-  const [dados, setDados] = useState<{ empresas: Empresa[]; acessos: Acesso[] } | null>(null);
-  const [papeis, setPapeis] = useState<Record<string, Papel>>({});
+  const [dados, setDados] = useState<{ empresas: Empresa[]; acessos: Acesso[]; niveis: Nivel[] } | null>(null);
+  const [papeis, setPapeis] = useState<Record<string, Escolha>>({});
   const [erro, setErro] = useState('');
   const [ocupado, setOcupado] = useState(false);
 
   const carregar = useCallback(async () => {
     try {
-      const [l, acessos] = await Promise.all([listarEmpresas(), listarAcessosDe(email)]);
+      const [l, acessos, niveis] = await Promise.all([listarEmpresas(), listarAcessosDe(email), listarNiveis()]);
       const minhas = new Set(l.map((e) => e.id));
-      setDados({ empresas: [...l.filter((e) => e.id === empresa), ...l.filter((e) => e.id !== empresa)], acessos: acessos.filter((a) => minhas.has(a.empresa)) });
-      setPapeis(Object.fromEntries(acessos.map((a) => [a.empresa, papelDe(a)])));
+      setDados({ empresas: [...l.filter((e) => e.id === empresa), ...l.filter((e) => e.id !== empresa)], acessos: acessos.filter((a) => minhas.has(a.empresa)), niveis: niveis ?? [] });
+      setPapeis(Object.fromEntries(acessos.map((a) => [a.empresa, escolhaDe(a)])));
       setErro('');
     } catch (e) {
       setErro(mensagemErro(e));
@@ -52,7 +51,7 @@ export default function EditarUsuario() {
     );
   }
 
-  const { empresas, acessos } = dados;
+  const { empresas, acessos, niveis } = dados;
   const daEmpresa = acessos.find((a) => a.empresa === empresa);
   const nomeEmpresa = empresas.find((e) => e.id === empresa)?.nome ?? '';
   const voce = email === meuEmail;
@@ -71,12 +70,12 @@ export default function EditarUsuario() {
 
   const salvar = () => {
     const mudou = empresas
-      .map((e) => ({ empresa: e.id, papel: papeis[e.id] ?? 'nenhum', antes: papelDe(acessos.find((a) => a.empresa === e.id)), nome: e.nome }))
+      .map((e) => ({ empresa: e.id, papel: papeis[e.id] ?? ('nenhum' as const), antes: escolhaDe(acessos.find((a) => a.empresa === e.id)), nome: e.nome }))
       .filter((x) => x.papel !== x.antes);
     if (!mudou.length) return router.back();
     const gravar = () =>
       fazer(async () => {
-        await definirAcessos({ nome: acessos[0]?.nome ?? '', email, senha: null, acessos: mudou.map(({ empresa: id, papel }) => ({ empresa: id, papel })) });
+        await definirAcessos({ nome: acessos[0]?.nome ?? '', email, senha: null, acessos: mudou.map((x) => acessoDe(x.empresa, x.papel)) });
         router.back();
       });
     const perde = mudou.filter((x) => x.papel === 'nenhum').map((x) => x.nome);
@@ -117,7 +116,7 @@ export default function EditarUsuario() {
         <>
           <Titulo>{tr('Empresas com acesso')}</Titulo>
           <Card>
-            <EscolhaEmpresas empresas={empresas} papeis={papeis} onChange={setPapeis} travadas={acessos.filter((a) => a.dono).map((a) => a.empresa)} />
+            <EscolhaEmpresas empresas={empresas} niveis={niveis} papeis={papeis} onChange={setPapeis} travadas={acessos.filter((a) => a.dono).map((a) => a.empresa)} />
           </Card>
           {ocupado ? (
             <ActivityIndicator color={colors.primary} style={{ marginTop: 24 }} />

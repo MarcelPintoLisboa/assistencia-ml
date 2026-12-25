@@ -5,8 +5,8 @@ import type { FichaEntrada, Fornecedor, Produto, TipoProduto } from './types';
 
 const FORMATO = 'assistencia-ml/produtos';
 
-/** Produto do arquivo: sem o que só vale na empresa de origem (id, exclusão). */
-export type ProdutoArquivo = Omit<Produto, 'id' | 'criadoEm' | 'excluido' | 'excluidoEm'>;
+/** Produto do arquivo: sem o que só vale na empresa de origem (id, exclusão, impostos). */
+export type ProdutoArquivo = Omit<Produto, 'id' | 'criadoEm' | 'excluido' | 'excluidoEm' | 'impostos'>;
 export interface ArquivoProdutos {
   empresa: string;
   tipos: TipoProduto[];
@@ -15,7 +15,7 @@ export interface ArquivoProdutos {
   produtos: ProdutoArquivo[];
 }
 
-/** comCusto = false: quem não é administrador não vê o custo, então ele também não sai no arquivo. */
+/** comCusto = false: quem não pode ver o custo também não o leva no arquivo. */
 export function montarArquivo(produtos: Produto[], tipos: TipoProduto[], fornecedores: Fornecedor[], empresa: string, comCusto: boolean) {
   const usados = new Set(produtos.map((p) => p.categoria));
   const fornecedoresUsados = new Set(produtos.map((p) => p.fornecedorId));
@@ -28,7 +28,7 @@ export function montarArquivo(produtos: Produto[], tipos: TipoProduto[], fornece
       tipos: tipos.filter((t) => usados.has(t.id)),
       fornecedores: fornecedores.filter((f) => fornecedoresUsados.has(f.id)),
       produtos: produtos.map((p) => {
-        const { id, criadoEm, excluido, excluidoEm, custo, ...resto } = p;
+        const { id, criadoEm, excluido, excluidoEm, impostos, custo, ...resto } = p;
         return comCusto ? { ...resto, custo } : resto;
       }),
     },

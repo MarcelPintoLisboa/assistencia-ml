@@ -4,7 +4,9 @@ import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { CampoData } from '../../components/CampoData';
 import { FichaEnvioForm } from '../../components/FichaEnvioForm';
+import { CampoDocumento } from '../../components/CampoDocumento';
 import { FaltaPreencher, useObrigatorios } from '../../components/Obrigatorios';
+import { erroDocumento } from '../../lib/cpfCnpj';
 import { Botao, Campo, Card, Chips, ErroCampo, Rotulo, s as ui, Titulo } from '../../components/ui';
 import {
   defeitosSugeridos, ehDrone, exemplosEquipamento, fmtMoeda, parseMoeda, PRIORIDADE, procedimentosSugeridos, STATUS, STATUS_ORDEM, TIPOS_EQUIPAMENTO, uid,
@@ -17,12 +19,12 @@ import { tr } from '../../lib/idioma';
 
 export default function NovaOrdem() {
   const { id, clienteId: clienteParam } = useLocalSearchParams<{ id?: string; clienteId?: string }>();
-  const { ordens, clientes, salvarOrdem, salvarCliente } = useDados();
+  const { ordens, clientes, salvarOrdem, salvarCliente, pode } = useDados();
   const atual = id ? ordens.find((o) => o.id === id) : undefined;
 
   const [clienteId, setClienteId] = useState(atual?.clienteId ?? clienteParam ?? '');
   const [buscaCliente, setBuscaCliente] = useState('');
-  const [novoCliente, setNovoCliente] = useState(clientes.length === 0);
+  const [novoCliente, setNovoCliente] = useState(clientes.length === 0 && pode('clientes.editar'));
   const [nomeNovo, setNomeNovo] = useState('');
   const [telNovo, setTelNovo] = useState('');
   const [endNovo, setEndNovo] = useState('');
@@ -77,6 +79,7 @@ export default function NovaOrdem() {
   const semModelo = !marca.trim() && !modelo.trim();
   const obrigatorios = useObrigatorios({
     nomeNovo: novoCliente && !nomeNovo.trim() && { nome: tr('Nome do cliente') },
+    documento: novoCliente && !!erroDocumento(docNovo) && { nome: tr('CPF / CNPJ'), msg: erroDocumento(docNovo) },
     cliente: !novoCliente && !clienteId && { nome: tr('Cliente'), msg: tr('Selecione o cliente.') },
     modelo: semModelo && { nome: tr('Marca ou modelo do equipamento'), msg: tr('Informe a marca ou o modelo.') },
     defeito: !defeito.trim() && !defeitos.length && { nome: tr('Defeito do aparelho'), msg: tr('Marque ou descreva o defeito.') },
@@ -142,7 +145,7 @@ export default function NovaOrdem() {
               <Campo label={tr('Nome *')} value={nomeNovo} onChangeText={setNomeNovo} placeholder={tr('Nome do cliente')} erro={obrigatorios.erro('nomeNovo')} />
               <Campo label={tr('Telefone / WhatsApp')} value={telNovo} onChangeText={setTelNovo} keyboardType="phone-pad" placeholder="(00) 00000-0000" />
               <Campo label={tr('Endereço')} value={endNovo} onChangeText={setEndNovo} />
-              <Campo label={tr('RG ou CPF')} value={docNovo} onChangeText={setDocNovo} keyboardType="numbers-and-punctuation" />
+              <CampoDocumento label={tr('CPF / CNPJ')} valor={docNovo} onChange={setDocNovo} erro={obrigatorios.erro('documento')} />
               {clientes.length > 0 && (
                 <Pressable onPress={() => setNovoCliente(false)}>
                   <Text style={st.link}>{tr('Escolher cliente existente')}</Text>
@@ -172,10 +175,10 @@ export default function NovaOrdem() {
               {!!obrigatorios.erro('cliente') && (
                 <View style={{ marginTop: -8, marginBottom: 12 }}><ErroCampo msg={obrigatorios.erro('cliente')} /></View>
               )}
-              <Pressable onPress={() => setNovoCliente(true)} style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}>
+              {pode('clientes.editar') && <Pressable onPress={() => setNovoCliente(true)} style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}>
                 <Ionicons name="person-add-outline" size={16} color={colors.primary} />
                 <Text style={st.link}>{tr('Cadastrar novo cliente')}</Text>
-              </Pressable>
+              </Pressable>}
             </>
           )}
         </Card>
@@ -234,12 +237,16 @@ export default function NovaOrdem() {
 
         <Titulo>{tr('Andamento')}</Titulo>
         <Card>
-          <Rotulo>Status</Rotulo>
-          <Chips
-            opcoes={STATUS_ORDEM.map((s) => ({ value: s, label: STATUS[s].label, color: STATUS[s].color }))}
-            valor={status}
-            onChange={setStatus}
-          />
+          {pode('ordens.status') && (
+            <>
+              <Rotulo>Status</Rotulo>
+              <Chips
+                opcoes={STATUS_ORDEM.map((s) => ({ value: s, label: STATUS[s].label, color: STATUS[s].color }))}
+                valor={status}
+                onChange={setStatus}
+              />
+            </>
+          )}
           <Rotulo>{tr('Prioridade')}</Rotulo>
           <Chips
             opcoes={(Object.keys(PRIORIDADE) as Prioridade[]).map((p) => ({ value: p, label: PRIORIDADE[p].label, color: PRIORIDADE[p].color }))}

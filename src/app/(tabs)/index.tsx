@@ -23,7 +23,7 @@ export default function Painel() {
   const desktop = useDesktop();
   const deitado = useDeitado();
   const duas = useDuasColunas();
-  const { ordens: todasOrdens, vendas, produtos, agendamentos, cliente, alternarAgendamento, carregado, loja, usaOrdens, ehAdmin, pode } = useDados();
+  const { ordens: todasOrdens, vendas, produtos, agendamentos, cliente, alternarAgendamento, carregado, loja, usaOrdens, pode } = useDados();
   // ordem de serviço desligada na empresa: nada de OS aparece no painel
   const ordens = useMemo(() => (usaOrdens ? todasOrdens : []), [usaOrdens, todasOrdens]);
   const { empresas } = useConta();
@@ -112,13 +112,13 @@ export default function Painel() {
   const avisos: { icon: IconName; cor: string; texto: string; onPress: () => void }[] = [];
   if (ind.atrasadas.length)
     avisos.push({ icon: 'alert-circle', cor: colors.critical, texto: tr('{0} OS com prazo de entrega vencido', ind.atrasadas.length), onPress: () => router.push({ pathname: '/ordens', params: { filtro: 'atrasadas' } }) });
-  if (semEstoque && pode('produtos'))
+  if (semEstoque && pode('produtos.ver'))
     avisos.push({ icon: 'cube', cor: colors.critical, texto: tr('{0} produto(s) sem estoque', semEstoque), onPress: () => router.push('/produtos') });
-  if (estoqueBaixo && pode('produtos'))
+  if (estoqueBaixo && pode('produtos.ver'))
     avisos.push({ icon: 'trending-down', cor: colors.warning, texto: tr('{0} produto(s) com estoque baixo', estoqueBaixo), onPress: () => router.push('/produtos') });
-  if (agAtrasados && pode('agenda'))
+  if (agAtrasados && pode('agenda.ver'))
     avisos.push({ icon: 'calendar', cor: colors.serious, texto: tr('{0} agendamento(s) passados sem conclusão', agAtrasados), onPress: () => router.push('/agenda') });
-  if (agHoje && pode('agenda'))
+  if (agHoje && pode('agenda.ver'))
     avisos.push({ icon: 'today', cor: colors.primary, texto: tr('{0} compromisso(s) para hoje', agHoje), onPress: () => router.push('/agenda') });
   const parados = ind.prontos.filter((o) => {
     const ult = o.historico[o.historico.length - 1];
@@ -129,13 +129,14 @@ export default function Painel() {
   if (procPendentes)
     avisos.push({ icon: 'list', cor: colors.textSec, texto: tr('{0} procedimento(s) pendentes nas OS abertas', procPendentes), onPress: () => router.push('/ordens') });
 
-  // só o que a pessoa pode usar (Controle de acessos)
+  // só o que o nível de acesso da pessoa permite
   const resumo = [
-    ...(pode('vendas') ? [{ n: vd.hoje, label: tr('vendas hoje') }] : []),
-    ...(usaOrdens ? [{ n: ind.abertas.length, label: tr('em bancada') }] : pode('produtos') ? [{ n: aVenda.length, label: tr('à venda') }] : []),
-    ...(pode('agenda') ? [{ n: agHoje, label: tr('hoje na agenda') }] : []),
+    ...(pode('vendas.ver') ? [{ n: vd.hoje, label: tr('vendas hoje') }] : []),
+    ...(usaOrdens ? [{ n: ind.abertas.length, label: tr('em bancada') }] : pode('produtos.ver') ? [{ n: aVenda.length, label: tr('à venda') }] : []),
+    ...(pode('agenda.ver') ? [{ n: agHoje, label: tr('hoje na agenda') }] : []),
   ];
-  const temAcoes = usaOrdens || pode('vendas') || pode('produtos') || pode('agenda') || pode('clientes');
+  const abreOs = usaOrdens && pode('ordens.editar');
+  const temAcoes = abreOs || pode('vendas.registrar') || pode('produtos.cadastrar') || pode('agenda.editar') || pode('clientes.editar');
 
   const saudacao = agora.getHours() < 12 ? tr('Bom dia') : agora.getHours() < 18 ? tr('Boa tarde') : tr('Boa noite');
   const maxStatus = Math.max(1, ...ind.porStatus.map((p) => p.n));
@@ -177,11 +178,11 @@ export default function Painel() {
       </View>
 
       <View style={{ paddingHorizontal: desktop ? 28 : 16 }}>
-        {carregado && pode('produtos') && !ordens.length && !vendas.length && !aVenda.length ? (
+        {carregado && pode('produtos.cadastrar') && !ordens.length && !vendas.length && !aVenda.length ? (
           <Card style={{ marginTop: 8 }}>
             <Vazio icon="rocket-outline" texto={tr('Bem-vindo! Cadastre seu primeiro produto para começar a vender.')}>
               <Botao label={tr('Cadastrar produto')} icon="add" onPress={() => router.push('/produtos/editar')} style={{ alignSelf: 'stretch' }} />
-              {usaOrdens && <Botao label={tr('Nova ordem de serviço')} variante="secundario" icon="add" onPress={() => router.push('/ordem/nova')} style={{ alignSelf: 'stretch' }} />}
+              {abreOs && <Botao label={tr('Nova ordem de serviço')} variante="secundario" icon="add" onPress={() => router.push('/ordem/nova')} style={{ alignSelf: 'stretch' }} />}
             </Vazio>
           </Card>
         ) : (
@@ -190,14 +191,14 @@ export default function Painel() {
             <View style={duas ? st.colA : undefined}>
             {/* Ações rápidas */}
             {temAcoes && <View style={st.acoes}>
-              {pode('vendas') && <Acao icon="cart" label={tr('Venda')} onPress={() => router.push('/venda/nova')} />}
-              {usaOrdens ? (
+              {pode('vendas.registrar') && <Acao icon="cart" label={tr('Venda')} onPress={() => router.push('/venda/nova')} />}
+              {abreOs ? (
                 <Acao icon="add-circle" label={tr('Nova OS')} onPress={() => router.push('/ordem/nova')} />
-              ) : pode('produtos') && (
+              ) : pode('produtos.cadastrar') && (
                 <Acao icon="cube" label={tr('Produto')} onPress={() => router.push('/produtos/editar')} />
               )}
-              {pode('agenda') && <Acao icon="calendar" label={tr('Agendar')} onPress={() => router.push('/agendamento/novo')} />}
-              {pode('clientes') && <Acao icon="person-add" label={tr('Cliente')} onPress={() => router.push('/cliente/novo')} />}
+              {pode('agenda.editar') && <Acao icon="calendar" label={tr('Agendar')} onPress={() => router.push('/agendamento/novo')} />}
+              {pode('clientes.editar') && <Acao icon="person-add" label={tr('Cliente')} onPress={() => router.push('/cliente/novo')} />}
             </View>}
 
             {avisos.length > 0 && (
@@ -215,14 +216,14 @@ export default function Painel() {
               </>
             )}
 
-            {pode('vendas') && (
+            {pode('vendas.ver') && (
               <>
-            <Titulo acao={ehAdmin ? { label: tr('Indicadores'), onPress: () => router.push('/admin') } : undefined}>{tr('Vendas do mês')}</Titulo>
+            <Titulo acao={pode('vendas.indicadores') ? { label: tr('Indicadores'), onPress: () => router.push('/admin') } : undefined}>{tr('Vendas do mês')}</Titulo>
             <View style={st.kpis}>
               <Kpi icon="cart-outline" label={tr('Vendas')} valor={String(vd.mes)} />
               <Kpi icon="cube-outline" label={tr('Itens vendidos')} valor={String(vd.itens)} />
-              {ehAdmin && <Kpi icon="cash-outline" label={tr('Faturamento')} valor={fmtMoeda(vd.total)} pequeno />}
-              {ehAdmin && <Kpi icon="receipt-outline" label={tr('Ticket médio')} valor={fmtMoeda(vd.ticket)} pequeno />}
+              {pode('vendas.indicadores') && <Kpi icon="cash-outline" label={tr('Faturamento')} valor={fmtMoeda(vd.total)} pequeno />}
+              {pode('vendas.indicadores') && <Kpi icon="receipt-outline" label={tr('Ticket médio')} valor={fmtMoeda(vd.ticket)} pequeno />}
             </View>
               </>
             )}
@@ -255,7 +256,7 @@ export default function Painel() {
 
             </View>
             <View style={duas ? st.colB : undefined}>
-            {pode('vendas') && (
+            {pode('vendas.ver') && (
               <>
             <Titulo acao={{ label: tr('Ver todas'), onPress: () => router.push('/vendas') }}>{tr('Últimas vendas')}</Titulo>
             {vd.ultimas.length === 0 ? (
@@ -290,7 +291,7 @@ export default function Painel() {
               </>
             )}
 
-            {pode('agenda') && (
+            {pode('agenda.ver') && (
               <>
             <Titulo acao={{ label: tr('Agenda'), onPress: () => router.push('/agenda') }}>{tr('Próximos compromissos')}</Titulo>
             {proximos.length === 0 ? (
@@ -299,7 +300,7 @@ export default function Painel() {
               </Card>
             ) : (
               proximos.map((a) => (
-                <AgendamentoItem key={a.id} a={a} cliente={cliente(a.clienteId)} onToggle={() => alternarAgendamento(a.id)} mostrarData />
+                <AgendamentoItem key={a.id} a={a} cliente={cliente(a.clienteId)} onToggle={pode('agenda.editar') ? () => alternarAgendamento(a.id) : undefined} mostrarData />
               ))
             )}
               </>

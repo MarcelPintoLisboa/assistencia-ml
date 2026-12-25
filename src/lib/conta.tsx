@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert } from 'react-native';
+import { type Nivel, permissoesValidas } from './acessos';
 import { useAuth } from './auth';
 import {
   consumirDestino, consumirEmpresaPedida, definirDestino, definirEmpresaAtiva, definirUsuario, empresaAtiva, esperarPendencias, lerEmpresaSalva, registrarTroca, salvarEmpresaEscolhida,
@@ -176,6 +177,7 @@ const membroApp = (r: Record<string, unknown>): Membro => ({
   email: r.email as string,
   nome: (r.nome as string) ?? '',
   admin: !!r.admin,
+  nivel: (r.nivel as string) ?? null,
   ativo: r.ativo as boolean,
   dono: !!r.user_id && r.user_id === r.owner_id,
   trocarSenha: !!r.trocar_senha,
@@ -225,6 +227,31 @@ export async function excluirEmpresa(id: string) {
   if (error) throw error;
 }
 
+// ---------------- Níveis de acesso ----------------
+
+/** Níveis cadastrados nas empresas que a pessoa administra. null = script 20261230_niveis_de_acesso.sql não rodado. */
+export async function listarNiveis(): Promise<Nivel[] | null> {
+  const { data, error } = await supabase.from('assistencia_niveis').select('*').order('nome');
+  if (error && ['PGRST205', '42P01'].includes(error.code)) return null;
+  if (error) throw error;
+  return (data as { owner_id: string; id: string; nome: string; permissoes: string[] }[]).map((r) => ({
+    id: r.id, empresa: r.owner_id, nome: r.nome, permissoes: permissoesValidas(r.permissoes),
+  }));
+}
+
+export async function salvarNivel(n: Nivel) {
+  const { error } = await supabase.from('assistencia_niveis')
+    .upsert({ owner_id: n.empresa, id: n.id, nome: n.nome, permissoes: n.permissoes }, { onConflict: 'owner_id,id' });
+  if (error?.code === '23505') throw new Error(tr('Já existe um nível "{0}".', n.nome));
+  if (error) throw error;
+}
+
+export async function excluirNivel(empresa: string, id: string) {
+  const { error } = await supabase.from('assistencia_niveis').delete().eq('owner_id', empresa).eq('id', id);
+  if (error?.code === '23503') throw new Error(tr('Há usuários com este nível. Escolha outro nível para eles antes de excluir.'));
+  if (error) throw error;
+}
+
 /** Permissão de uma pessoa em uma empresa */
 export type Papel = 'admin' | 'usuario' | 'nenhum';
 
@@ -238,14 +265,13 @@ export async function listarAcessosDe(email: string): Promise<(Membro & { empres
 /**
  * Define em quais empresas a pessoa entra. Com senha: cadastra (se o e-mail já tinha login, só libera o
  * acesso e a senha dele não muda). senha null: altera quem já está cadastrado; empresas fora da lista não mudam.
+ * nivel: só vale para o papel "usuario"; null = nível padrão.
  */
-export async function definirAcessos(m: { nome: string; email: string; senha: string | null; acessos: { empresa: string; papel: Papel }[] }) {
-  const { data, error } = await supabase.rpc('assistencia_definir_acessos', {
-    p_email: m.email.trim().toLowerCase(),
-    p_senha: m.senha,
-    p_nome: m.nome.trim(),
-    p_acessos: m.acessos,
-  });
+export async function definirAcessos(m: { nome: string; email: string; senha: string | null; acessos: { empresa: string; papel: Papel; nivel: string | null }[] }) {
+  const campos = { p_email: m.email.trim().toLowerCase(), p_senha: m.senha, p_nome: m.nome.trim(), p_acessos: m.acessos };
+  let { data, error } = await supabase.rpc('assistencia_definir_acessos_e_niveis', campos);
+  // base ainda sem os níveis: só o papel
+  if (funcaoInexistente(error) && m.acessos.every((a) => !a.nivel)) ({ data, error } = await supabase.rpc('assistencia_definir_acessos', campos));
   if (funcaoInexistente(error)) throw new Error(AVISO_EMPRESAS);
   if (error) throw error;
   return { jaTinhaConta: !!(data as { ja_tinha_conta: boolean }).ja_tinha_conta };

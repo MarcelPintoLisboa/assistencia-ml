@@ -3,12 +3,15 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Alert, KeyboardAvoidingView, Platform, ScrollView, Switch, Text, View } from 'react-native';
 import { FichaEntradaForm, limparFicha } from '../../components/FichaEntradaForm';
+import { SemAcesso } from '../../components/ComAcesso';
 import { EscolhaFornecedor } from '../../components/EscolhaFornecedor';
 import { FaltaPreencher, useObrigatorios } from '../../components/Obrigatorios';
-import { Botao, Campo, Card, Chips, Rotulo } from '../../components/ui';
+import { Botao, Campo, Card, Chips, ChipsMulti, Rotulo } from '../../components/ui';
 import { fmtMoeda, parseMoeda } from '../../lib/format';
 import { numeroWhatsapp } from '../../lib/contato';
 import { escolherImagem } from '../../lib/imagens';
+import { fmtPercentual } from '../../lib/impostos';
+import { erroDocumento } from '../../lib/cpfCnpj';
 import { useDados } from '../../lib/store';
 import type { FichaEntrada } from '../../lib/types';
 import { colors } from '../../theme';
@@ -18,8 +21,12 @@ const valorTxt = (n: number | undefined) => (n ? fmtMoeda(n).replace('R$ ', '') 
 
 export default function EditarProduto() {
   const { id } = useLocalSearchParams<{ id?: string }>();
-  const { produtos, tipos, salvarProduto, removerProduto, ehAdmin, loja, fornecedor, fornecedoresDisponiveis, pode } = useDados();
+  const { produtos, tipos, salvarProduto, removerProduto, ehAdmin, loja, fornecedor, fornecedoresDisponiveis, impostos, pode } = useDados();
   const p = id ? produtos.find((x) => x.id === id) : undefined;
+  // produto novo: quem cadastra preenche tudo; já cadastrado: cada parte tem a sua permissão
+  const edita = pode(p ? 'produtos.editar' : 'produtos.cadastrar');
+  const ajustaEstoque = pode(p ? 'produtos.estoque' : 'produtos.cadastrar');
+  const soVer = edita ? undefined : ({ pointerEvents: 'none', opacity: 0.7 } as const);
 
   const [nome, setNome] = useState(p?.nome ?? '');
   const [categoria, setCategoria] = useState(p?.categoria ?? (tipos.find((t) => t.id === 'drone') ?? tipos[0])?.id ?? '');
@@ -39,9 +46,12 @@ export default function EditarProduto() {
   const [foto, setFoto] = useState<string | null>(p?.foto ?? null);
   const [celular, setCelular] = useState(p?.celular ?? '');
 
-  const usaFornecedor = fornecedoresDisponiveis && pode('fornecedores');
+  const usaFornecedor = fornecedoresDisponiveis && pode('fornecedores.ver');
   // fornecedor já excluído do cadastro conta como nenhum
   const [fornecedorId, setFornecedorId] = useState<string | null>(fornecedor(p?.fornecedorId)?.id ?? null);
+
+  // null = todos os impostos, inclusive os que forem cadastrados depois
+  const [idsImpostos, setIdsImpostos] = useState<string[] | null>(p?.impostos?.filter((i) => impostos.some((x) => x.id === i)) ?? null);
 
   const pegarFoto = async () => {
     try {
@@ -52,14 +62,15 @@ export default function EditarProduto() {
     }
   };
 
-  // Usuário comum pode cadastrar, mas o custo só aparece/edita para o admin.
-  const podeVerCusto = ehAdmin || !p;
+  // Quem não vê custo informa o do produto que está cadastrando; depois ele não aparece mais.
+  const podeVerCusto = pode('produtos.custo') || !p;
   const nPreco = parseMoeda(preco);
   const nCusto = parseMoeda(custo);
 
   const obrigatorios = useObrigatorios({
     condicao: !condicao && { nome: tr('Condição (novo ou usado)'), msg: tr('Obrigatório: escolha se o produto é novo ou usado.') },
     nome: !nome.trim() && { nome: tr('Nome do produto') },
+    documento: !!erroDocumento(ficha.documento, p?.ficha?.documento) && { nome: tr('CPF / CNPJ na ficha técnica de entrada'), msg: erroDocumento(ficha.documento, p?.ficha?.documento) },
     celular: !!celular.trim() && !numeroWhatsapp(celular) && { nome: tr('Celular para contato'), msg: tr('Celular inválido. Use DDD + número, ex.: (81) 98888-7777.') },
   });
 
@@ -90,6 +101,7 @@ export default function EditarProduto() {
       ativo,
       // só envia quando marcado ou quando já existia (coluna nova)
       ...(produto3d || p?.produto3d !== undefined ? { produto3d } : {}),
+      ...(ehAdmin && impostos.length ? { impostos: idsImpostos } : {}),
       ...(usaFornecedor ? { fornecedorId } : {}),
     });
     return salvo.id;
@@ -101,7 +113,7 @@ export default function EditarProduto() {
 
   // salva antes, para a arte já sair com a foto e os dados que acabaram de ser editados
   const abrirStory = async () => {
-    const pid = await gravar();
+    const pid = p && !edita && !ajustaEstoque ? p.id : await gravar();
     if (pid) router.push({ pathname: '/produtos/story', params: { id: pid } });
   };
 
@@ -131,11 +143,19 @@ export default function EditarProduto() {
     </View>
   );
 
+  if (!p && !edita) return <SemAcesso texto={tr('O administrador da empresa não liberou esta função para o seu usuário.')} />;
+
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <Stack.Screen options={{ title: p ? tr('Editar produto') : tr('Novo produto') }} />
+      <Stack.Screen options={{ title: p ? (edita ? tr('Editar produto') : tr('Produto')) : tr('Novo produto') }} />
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
+        {!edita && (
+          <Text style={{ color: colors.textSec, marginBottom: 12 }}>
+            {ajustaEstoque ? tr('Seu nível de acesso permite só ajustar o estoque deste produto.') : tr('Seu nível de acesso permite só consultar este produto.')}
+          </Text>
+        )}
         <Card>
+          <View style={soVer}>
           <Rotulo>{tr('Foto do produto (opcional)')}</Rotulo>
           {foto ? (
             <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center', marginBottom: 14 }}>
@@ -150,7 +170,7 @@ export default function EditarProduto() {
           )}
           <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
             <Rotulo>{tr('Tipo')}</Rotulo>
-            {pode('tipos') && <Text onPress={() => router.push('/produtos/tipos')} accessibilityRole="link" style={{ color: colors.primary, fontSize: 13, fontWeight: '600' }}>
+            {pode('tipos.editar') && <Text onPress={() => router.push('/produtos/tipos')} accessibilityRole="link" style={{ color: colors.primary, fontSize: 13, fontWeight: '600' }}>
               {tr('+ Cadastrar tipo')}
             </Text>}
           </View>
@@ -208,7 +228,18 @@ export default function EditarProduto() {
               {tr('Margem: ')}{fmtMoeda(nPreco - nCusto)} ({Math.round(((nPreco - nCusto) / nPreco) * 100)}%)
             </Text>
           )}
-          <View style={{ flexDirection: 'row', gap: 10 }}>
+          {ehAdmin && impostos.length > 0 && (
+            <>
+              <Rotulo>{tr('Impostos deste produto')}</Rotulo>
+              <ChipsMulti
+                opcoes={impostos.map((i) => ({ value: i.id, label: `${i.nome} ${fmtPercentual(i.percentual)}` }))}
+                valores={idsImpostos ?? impostos.map((i) => i.id)}
+                onChange={(l) => setIdsImpostos(l.length === impostos.length ? null : l)}
+              />
+            </>
+          )}
+          </View>
+          <View style={[{ flexDirection: 'row', gap: 10 }, !ajustaEstoque && { pointerEvents: 'none', opacity: 0.7 }]}>
             <View style={{ flex: 1 }}>
               <Campo label={tr('Estoque atual')} value={estoque} onChangeText={setEstoque} keyboardType="number-pad" />
             </View>
@@ -216,14 +247,18 @@ export default function EditarProduto() {
               <Campo label={tr('Avisar abaixo de')} value={minimo} onChangeText={setMinimo} keyboardType="number-pad" />
             </View>
           </View>
-          {toggle(tr('Produto 3D (impressão 3D)'), produto3d, setProduto3d)}
-          {toggle(tr('Disponível para venda'), ativo, setAtivo)}
+          <View style={soVer}>
+            {toggle(tr('Produto 3D (impressão 3D)'), produto3d, setProduto3d)}
+            {toggle(tr('Disponível para venda'), ativo, setAtivo)}
+          </View>
         </Card>
-        <FichaEntradaForm ficha={ficha} onChange={setFicha} abertaInicial={!!p?.ficha} />
+        <View style={soVer}>
+          <FichaEntradaForm ficha={ficha} onChange={setFicha} abertaInicial={!!p?.ficha} erroDocumento={obrigatorios.erro('documento')} />
+        </View>
         <FaltaPreencher nomes={obrigatorios.nomes} />
-        <Botao label={tr('Salvar produto')} icon="checkmark" onPress={salvar} style={{ marginTop: 20 }} />
+        {(edita || ajustaEstoque) && <Botao label={tr('Salvar produto')} icon="checkmark" onPress={salvar} style={{ marginTop: 20 }} />}
         <Botao label={tr('Publicar no story do Instagram')} variante="secundario" icon="logo-instagram" onPress={abrirStory} style={{ marginTop: 10 }} />
-        {p && ehAdmin && <Botao label={tr('Excluir produto')} variante="perigo" icon="trash-outline" onPress={excluir} style={{ marginTop: 10 }} />}
+        {p && pode('produtos.excluir') && <Botao label={tr('Excluir produto')} variante="perigo" icon="trash-outline" onPress={excluir} style={{ marginTop: 10 }} />}
       </ScrollView>
     </KeyboardAvoidingView>
   );

@@ -17,7 +17,7 @@ const FLUXO: StatusOS[] = ['recebido', 'diagnostico', 'aguardando_aprovacao', 'a
 
 export default function DetalheOrdem() {
   const { id, nova } = useLocalSearchParams<{ id: string; nova?: string }>();
-  const { loja, ordens, agendamentos, cliente, alterarStatus, alternarProcedimento, removerOrdem, alternarAgendamento } = useDados();
+  const { loja, ordens, agendamentos, cliente, alterarStatus, alternarProcedimento, removerOrdem, alternarAgendamento, pode } = useDados();
   const o = ordens.find((x) => x.id === id);
 
   if (!o) {
@@ -82,7 +82,7 @@ export default function DetalheOrdem() {
       <Stack.Screen
         options={{
           title: tr('OS #{0}', String(o.numero).padStart(4, '0')),
-          headerRight: () => (
+          headerRight: () => pode('ordens.editar') && (
             <Pressable onPress={() => router.push({ pathname: '/ordem/nova', params: { id: o.id } })} hitSlop={10}>
               <Ionicons name="create-outline" size={24} color={colors.primary} />
             </Pressable>
@@ -101,7 +101,7 @@ export default function DetalheOrdem() {
         )}
         <Card style={{ borderColor: st.color + '80' }}>
           <View style={s.topo}>
-            <Pressable onPress={escolherStatus}>
+            <Pressable onPress={escolherStatus} disabled={!pode('ordens.status')}>
               <Badge label={tr(st.label)} color={st.color} icon={st.icon} />
             </Pressable>
             <Badge label={tr('Prioridade {0}', tr(PRIORIDADE[o.prioridade].label).toLowerCase())} color={PRIORIDADE[o.prioridade].color} icon="flag" />
@@ -133,12 +133,12 @@ export default function DetalheOrdem() {
             </View>
           )}
 
-          {proximo && (
+          {proximo && pode('ordens.status') && (
             <Botao label={tr('Avançar para "{0}"', tr(STATUS[proximo].label))} icon="arrow-forward" onPress={() => mudar(proximo)} style={{ marginTop: 14 }} />
           )}
         </Card>
 
-        {Platform.OS === 'web' && (
+        {Platform.OS === 'web' && pode('ordens.status') && (
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 10 }}>
             {STATUS_ORDEM.filter((x) => x !== o.status).map((x) => (
               <Pressable key={x} onPress={() => mudar(x)} style={s.statusChip}>
@@ -169,6 +169,7 @@ export default function DetalheOrdem() {
               {o.procedimentos.map((p) => (
                 <Pressable
                   key={p.id}
+                  disabled={!pode('ordens.status')}
                   onPress={() => {
                     toque();
                     alternarProcedimento(o.id, p.id);
@@ -187,7 +188,7 @@ export default function DetalheOrdem() {
 
         <Titulo>{tr('Cliente')}</Titulo>
         <Card>
-          <Pressable onPress={() => c && router.push({ pathname: '/cliente/[id]', params: { id: c.id } })}>
+          <Pressable disabled={!pode('clientes.ver')} onPress={() => c && router.push({ pathname: '/cliente/[id]', params: { id: c.id } })}>
             <Linha icon="person-outline" label={tr('Nome')} valor={c?.nome ?? tr('Cliente removido')} />
             <Linha icon="call-outline" label={tr('Telefone')} valor={c?.telefone ?? ''} />
           </Pressable>
@@ -217,15 +218,15 @@ export default function DetalheOrdem() {
           <Linha icon="cash-outline" label={tr('Valor final')} valor={o.valorFinal ? fmtMoeda(o.valorFinal) : '—'} />
         </Card>
 
-        <Titulo acao={{ label: tr('+ Agendar'), onPress: () => router.push({ pathname: '/agendamento/novo', params: { ordemId: o.id } }) }}>
+        {pode('agenda.ver') && <Titulo acao={pode('agenda.editar') ? { label: tr('+ Agendar'), onPress: () => router.push({ pathname: '/agendamento/novo', params: { ordemId: o.id } }) } : undefined}>
           {tr('Agendamentos')}
-        </Titulo>
-        {ags.length === 0 ? (
+        </Titulo>}
+        {!pode('agenda.ver') ? null : ags.length === 0 ? (
           <Card>
             <Text style={{ color: colors.textSec }}>{tr('Agende entrega, retirada ou retorno desta OS para receber lembretes.')}</Text>
           </Card>
         ) : (
-          ags.map((a) => <AgendamentoItem key={a.id} a={a} cliente={c} onToggle={() => alternarAgendamento(a.id)} mostrarData />)
+          ags.map((a) => <AgendamentoItem key={a.id} a={a} cliente={c} onToggle={pode('agenda.editar') ? () => alternarAgendamento(a.id) : undefined} mostrarData />)
         )}
 
         <Titulo>{tr('Histórico')}</Titulo>
@@ -241,7 +242,7 @@ export default function DetalheOrdem() {
           ))}
         </Card>
 
-        <Botao label={tr('Excluir ordem de serviço')} variante="perigo" icon="trash-outline" onPress={excluir} style={{ marginTop: 28 }} />
+        {pode('ordens.excluir') && <Botao label={tr('Excluir ordem de serviço')} variante="perigo" icon="trash-outline" onPress={excluir} style={{ marginTop: 28 }} />}
       </ScrollView>
     </>
   );

@@ -66,13 +66,13 @@ const DEGRADES: Record<Tema, [string, string, string]> = {
   claro: ['#F6F9FF', '#DDE8FE', '#B7CFFC'],
 };
 
-let temaAtual: Tema = 'escuro';
+let temaAtual: Tema = 'claro';
 
 /** Cores do tema em uso. Leia sempre na hora de desenhar (não guarde em constantes fora de componentes). */
-export const colors: Cores = { ...coresEscuras };
+export const colors: Cores = { ...coresClaras };
 
 /** Degradê do fundo das artes (topo → base) */
-export const degradeGamer: [string, string, string] = [...DEGRADES.escuro];
+export const degradeGamer: [string, string, string] = [...DEGRADES.claro];
 
 export function aplicarTema(tema: Tema) {
   temaAtual = tema;

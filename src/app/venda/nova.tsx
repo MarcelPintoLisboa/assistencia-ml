@@ -2,10 +2,14 @@ import { Ionicons } from '@expo/vector-icons';
 import { router, Stack } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from 'react-native';
-import { Botao, Busca, Campo, Card, Chips, Rotulo, s as ui, Titulo, toque } from '../../components/ui';
+import { EscolhaCliente } from '../../components/EscolhaCliente';
+import { FaltaPreencher, useObrigatorios } from '../../components/Obrigatorios';
+import { ResumoImpostos } from '../../components/ResumoImpostos';
+import { Botao, Busca, Campo, Card, Chips, Rotulo, Titulo, toque } from '../../components/ui';
 import { fmtMoeda, PAGAMENTO, parseMoeda } from '../../lib/format';
 import { useDesktop, useDuasColunas } from '../../lib/desktop';
 import { itensSemEstoque } from '../../lib/estoque';
+import { separarImpostos } from '../../lib/impostos';
 import { useDados } from '../../lib/store';
 import type { FormaPagamento, ItemVenda } from '../../lib/types';
 import { colors, criarEstilos, radius } from '../../theme';
@@ -15,7 +19,7 @@ import { tr } from '../../lib/idioma';
 const PRIMEIROS = 8;
 
 export default function NovaVenda() {
-  const { produtos, tipo, clientes, registrarVenda, salvarCliente, pode } = useDados();
+  const { produtos, tipo, impostos, impostosDisponiveis, ehAdmin, cliente, registrarVenda, pode } = useDados();
   const desktop = useDesktop();
   const duas = useDuasColunas();
   const [busca, setBusca] = useState('');
@@ -25,7 +29,6 @@ export default function NovaVenda() {
   const [pagamento, setPagamento] = useState<FormaPagamento>('pix');
   const [parcelas, setParcelas] = useState(2);
   const [clienteId, setClienteId] = useState<string | null>(null);
-  const [nomeNovo, setNomeNovo] = useState('');
   const [garantia, setGarantia] = useState(90);
   const [obs, setObs] = useState('');
 
@@ -39,6 +42,8 @@ export default function NovaVenda() {
   const subtotal = itens.reduce((t, i) => t + i.qtd * i.precoUnit, 0);
   const desc = Math.min(subtotal, parseMoeda(desconto));
   const total = subtotal - desc;
+  const separados = separarImpostos(itens, total, produtos, impostos).impostos;
+  const obrigatorios = useObrigatorios({ cliente: !cliente(clienteId) && { nome: tr('Cliente'), msg: tr('Escolha um cliente cadastrado.') } });
 
   const qtdNoCarrinho = (id: string) => itens.filter((i) => i.produtoId === id).reduce((t, i) => t + i.qtd, 0);
 
@@ -49,7 +54,7 @@ export default function NovaVenda() {
     if (p.estoque <= 0) {
       return Alert.alert(tr('Sem estoque'), tr('{0} está sem estoque e não pode ser vendido. Adicione o estoque antes de vender.', p.nome), [
         { text: tr('Voltar'), style: 'cancel' },
-        ...(pode('produtos') ? [{ text: tr('Adicionar estoque'), onPress: () => router.push({ pathname: '/produtos/editar', params: { id: p.id } }) }] : []),
+        ...(pode('produtos.estoque') ? [{ text: tr('Adicionar estoque'), onPress: () => router.push({ pathname: '/produtos/editar', params: { id: p.id } }) }] : []),
       ]);
     }
     if (qtdNoCarrinho(pid) >= p.estoque) {
@@ -77,16 +82,12 @@ export default function NovaVenda() {
     if (!itens.length) return Alert.alert(tr('Venda vazia'), tr('Adicione pelo menos um produto.'));
     const semEstoque = itensSemEstoque(itens, produtos);
     if (semEstoque.length) return Alert.alert(tr('Estoque insuficiente'), tr('Não há estoque suficiente de: {0}.', semEstoque.join(', ')));
-    let cid = clienteId;
-    if (!cid && nomeNovo.trim()) {
-      const c = await salvarCliente({ nome: nomeNovo.trim(), telefone: '', email: '', endereco: '', notas: '' });
-      cid = c.id;
-    }
+    if (!obrigatorios.conferir()) return;
     let v;
     try {
       v = await registrarVenda({
       data: new Date().toISOString(),
-      clienteId: cid,
+      clienteId,
       itens,
       desconto: desc,
       total,
@@ -115,7 +116,7 @@ export default function NovaVenda() {
                     {p.nome}
                   </Text>
                   <Text style={{ color: p.estoque <= 0 ? colors.critical : colors.textSec, fontSize: 12 }}>
-                    {p.estoque <= 0 ? tr('Sem estoque · toque para adicionar') : tr('{0} em estoque', p.estoque)}
+                    {p.estoque <= 0 ? (pode('produtos.estoque') ? tr('Sem estoque · toque para adicionar') : tr('Sem estoque')) : tr('{0} em estoque', p.estoque)}
                     {p.usado ? tr(' · usado') : tr(' · novo')}
                   </Text>
                 </View>
@@ -141,7 +142,7 @@ export default function NovaVenda() {
           {disponiveis.length === 0 && (
             <Text style={{ color: colors.textSec }}>
               {tr('Nenhum produto encontrado.')}{' '}
-              {pode('produtos') && (
+              {pode('produtos.cadastrar') && (
                 <Text style={{ color: colors.primary, fontWeight: '700' }} onPress={() => router.push('/produtos/editar')}>
                   {tr('Cadastrar produto')}
                 </Text>
@@ -176,7 +177,7 @@ export default function NovaVenda() {
             ))
           )}
           <View style={{ marginTop: 12 }}>
-            <Campo label={tr('Desconto (R$)')} value={desconto} onChangeText={setDesconto} keyboardType="decimal-pad" placeholder="0,00" />
+            {pode('vendas.desconto') && <Campo label={tr('Desconto (R$)')} value={desconto} onChangeText={setDesconto} keyboardType="decimal-pad" placeholder="0,00" />}
           </View>
           <View style={st.totalRow}>
             <Text style={{ color: colors.textSec }}>{tr('Subtotal ')}{fmtMoeda(subtotal)}{desc ? tr('  ·  Desconto {0}', fmtMoeda(desc)) : ''}</Text>
@@ -186,6 +187,20 @@ export default function NovaVenda() {
             <Text style={{ color: colors.primary, fontSize: 24, fontWeight: '900' }}>{fmtMoeda(total)}</Text>
           </View>
         </Card>
+
+        {separados.length > 0 ? (
+          <>
+            <Titulo>{tr('Impostos incluídos no total')}</Titulo>
+            <Card>
+              <ResumoImpostos impostos={separados} total={total} />
+            </Card>
+          </>
+        ) : ehAdmin && impostosDisponiveis && !impostos.length && (
+          <Text style={{ color: colors.textSec, marginTop: 10 }}>
+            {tr('Nenhum imposto cadastrado.')}{' '}
+            <Text style={{ color: colors.primary, fontWeight: '700' }} onPress={() => router.push('/impostos')}>{tr('Cadastrar impostos')}</Text>
+          </Text>
+        )}
 
         <Titulo>{tr('Pagamento')}</Titulo>
         <Card>
@@ -200,25 +215,13 @@ export default function NovaVenda() {
           <Chips opcoes={[0, 30, 90, 180, 365].map((d) => ({ value: d, label: d === 0 ? tr('Fabricante') : tr('{0} dias', d) }))} valor={garantia} onChange={setGarantia} />
         </Card>
 
-        <Titulo>{tr('Cliente (opcional)')}</Titulo>
+        <Titulo>{tr('Cliente')} *</Titulo>
         <Card>
-          {clientes.length > 0 && (
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, marginBottom: 12 }}>
-              {clientes.map((c) => (
-                <Pressable
-                  key={c.id}
-                  onPress={() => setClienteId(c.id === clienteId ? null : c.id)}
-                  style={[ui.chip, c.id === clienteId && { borderColor: colors.primary, backgroundColor: colors.primary + '26' }]}
-                >
-                  <Text style={[ui.chipTxt, c.id === clienteId && { color: colors.text }]}>{c.nome}</Text>
-                </Pressable>
-              ))}
-            </ScrollView>
-          )}
-          {!clienteId && <Campo label={tr('Ou digite o nome de um cliente novo')} value={nomeNovo} onChangeText={setNomeNovo} />}
+          <EscolhaCliente valor={clienteId} onChange={setClienteId} erro={obrigatorios.erro('cliente')} />
           <Campo label={tr('Observações')} value={obs} onChangeText={setObs} multiline placeholder={tr('Nº de série, cor, condições…')} />
         </Card>
 
+        <FaltaPreencher nomes={obrigatorios.nomes} />
         <Botao label={tr('Finalizar venda · {0}', fmtMoeda(total))} icon="checkmark-done" onPress={finalizar} style={{ marginTop: 24 }} />
     </>
   );

@@ -10,9 +10,9 @@ import { nomeComparavel } from '../lib/tipos';
 import { colors, criarEstilos, radius } from '../theme';
 import { tr } from '../lib/idioma';
 
-/** Cadastro de fornecedores. Todos cadastram e alteram; só o administrador exclui. */
+/** Cadastro de fornecedores. O que cada pessoa pode fazer depende do nível de acesso. */
 export default function Fornecedores() {
-  const { fornecedores, fornecedoresDisponiveis, produtos } = useDados();
+  const { fornecedores, fornecedoresDisponiveis, produtos, pode } = useDados();
   const g = useGrade();
   const deitado = useDeitado();
   const [busca, setBusca] = useState('');
@@ -91,12 +91,12 @@ export default function Fornecedores() {
             <Vazio icon="search-outline" texto={tr('Nenhum fornecedor encontrado.')} />
           ) : (
             <Vazio icon="business-outline" texto={tr('Nenhum fornecedor cadastrado ainda.')}>
-              <Botao label={tr('Cadastrar fornecedor')} icon="add" onPress={novo} />
+              {pode('fornecedores.editar') && <Botao label={tr('Cadastrar fornecedor')} icon="add" onPress={novo} />}
             </Vazio>
           )
         }
       />
-      <Fab icon="add" label={tr('Novo fornecedor')} onPress={novo} />
+      {pode('fornecedores.editar') && <Fab icon="add" label={tr('Novo fornecedor')} onPress={novo} />}
     </View>
   );
 }
