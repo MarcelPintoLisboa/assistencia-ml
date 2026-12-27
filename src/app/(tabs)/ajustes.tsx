@@ -155,6 +155,7 @@ export default function Ajustes() {
           <Titulo>{tr('Níveis de acesso')}</Titulo>
           <Card style={{ paddingVertical: 4 }}>
             <ItemMenu icon="key-outline" titulo={tr('Níveis de acesso')} desc={tr('O que cada nível de usuário pode ou não fazer')} onPress={() => router.push('/acessos')} />
+            <ItemMenu icon="list-outline" titulo={tr('Registro de ações')} desc={tr('Quem fez o quê e quando')} onPress={() => router.push('/registro')} borda />
           </Card>
         </>
       )}

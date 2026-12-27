@@ -78,6 +78,7 @@ export default function DetalheVenda() {
 
         <Titulo>{tr('Documentos')}</Titulo>
         <ListaDocumentos
+          de={`Venda #${v.numero}`}
           docs={[
             {
               titulo: tr('Nota simplificada'),

@@ -96,7 +96,7 @@ export default function EditarUsuario() {
         text: tr('Gerar'),
         onPress: () =>
           fazer(async () => {
-            await redefinirSenha(alvo.id, senha);
+            await redefinirSenha(alvo.id, senha, alvo.email);
             Alert.alert(tr('Senha redefinida'), tr('Passe para {0}:\n\nSenha provisória: {1}\n\nNo próximo acesso a pessoa cria a própria senha.', email, senha));
           }),
       },

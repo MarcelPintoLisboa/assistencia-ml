@@ -10,6 +10,7 @@ import { abrirTexto, salvarJson } from '../../lib/arquivos';
 import { useConta } from '../../lib/conta';
 import { fmtMoeda } from '../../lib/format';
 import { useDeitado, useDesktop, useGrade } from '../../lib/desktop';
+import { registrarAcao } from '../../lib/registro';
 import { useDados } from '../../lib/store';
 import { mensagemErro } from '../../lib/supabase';
 import { colors, criarEstilos, radius } from '../../theme';
@@ -98,6 +99,7 @@ export default function Produtos() {
       setOcupado('');
     }
     if (!salvou) return;
+    registrarAcao('exportou', escolhidos.length === 1 ? escolhidos[0].nome : `${ids.length} produtos`);
     setMarcados(null);
     if (!pode('produtos.excluir')) return Alert.alert(tr('Arquivo exportado'), tr('{0} produto(s) no arquivo.', ids.length));
     // só pergunta depois de o arquivo existir, para nunca remover algo que não foi salvo

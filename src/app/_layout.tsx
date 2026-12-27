@@ -192,6 +192,7 @@ function Carregamento() {
           <Stack.Screen name="empresas" options={{ title: tr('Empresas') }} />
           <Stack.Screen name="acessos/index" options={{ title: tr('Níveis de acesso') }} />
           <Stack.Screen name="acessos/nivel" options={{ title: tr('Nível de acesso') }} />
+          <Stack.Screen name="registro" options={{ title: tr('Registro de ações') }} />
           <Stack.Screen name="senha" options={{ title: tr('Trocar senha'), presentation: 'modal' }} />
         </Stack>
   );

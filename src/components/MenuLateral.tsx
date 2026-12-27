@@ -87,6 +87,7 @@ export function MenuLateral() {
     itens: [
       { rotulo: tr('Usuários'), icone: 'person-add-outline', href: '/usuarios', ativoEm: ['/usuarios'] },
       { rotulo: tr('Níveis de acesso'), icone: 'key-outline', href: '/acessos', ativoEm: ['/acessos'] },
+      { rotulo: tr('Registro de ações'), icone: 'list-outline', href: '/registro', ativoEm: ['/registro'] },
       ...(ehAdminGeral ? [{ rotulo: tr('Empresas'), icone: 'business-outline', href: '/empresas', ativoEm: ['/empresas'] } satisfies Item] : []),
     ],
   };

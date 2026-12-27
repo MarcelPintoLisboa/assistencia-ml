@@ -1,6 +1,7 @@
 import type { Session, User } from '@supabase/supabase-js';
 import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { marcarEntradaComSenha } from './biometria';
+import { marcarLogin, registrarSaida } from './registro';
 import { supabase } from './supabase';
 
 interface AuthCtx {
@@ -34,11 +35,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       user: session?.user ?? null,
       pronto,
       entrar: async (email, senha) => {
+        marcarLogin(); // antes: a conta começa a carregar assim que o login é aceito
         const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password: senha });
         if (error) throw error;
         marcarEntradaComSenha();
       },
       sair: async () => {
+        await registrarSaida();
         await supabase.auth.signOut();
       },
     }),

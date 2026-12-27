@@ -20,6 +20,8 @@ O script `supabase/migrations/20261231_trava_por_empresa.sql` garante no banco q
 
 O script `supabase/migrations/20270101_desempenho.sql` cria os índices das consultas feitas ao abrir o app. Não altera nenhum dado nem regra de acesso.
 
+O script `supabase/migrations/20270102_registro_de_acoes.sql` ativa o registro de ações (ver abaixo). Só conta o que for feito depois de rodar.
+
 Depois do 20261225, **não rode de novo** o 20261124 nem o 20261224: eles trazem as regras antigas. Quem já usava o app e tinha dados vira automaticamente dono e administrador da própria empresa.
 
 Antes de rodar o script, o app continua funcionando como antes (cada conta com os próprios dados), mas as telas de acesso mostram um aviso pedindo o script.
@@ -81,6 +83,15 @@ A primeira ação de cada área abre a área: sem ela, as outras não valem. Que
 Os bloqueios da versão 1.16 (`assistencia_loja.bloqueios`) viram o nível padrão da empresa quando o script é rodado.
 
 No banco, os acessos só mudam pelas funções `assistencia_definir_acessos` e `assistencia_definir_acessos_e_niveis`, que conferem essas regras. O app envia a empresa aberta no cabeçalho `x-empresa` e a função `assistencia_dono` confere se a pessoa tem acesso a ela; sem acesso, o banco não devolve nem grava nada.
+
+## Registro de ações
+
+Em **Menu/Configurações → Registro de ações**, o administrador vê o que cada pessoa fez na empresa aberta: cadastrar, alterar (com o valor antes e depois), cancelar, excluir, entrar, sair, abrir o app, exportar produtos, gerar documento e trocar senha.
+
+- Cadastros, vendas, usuários e níveis são registrados pelo **banco**, por gatilhos em cada tabela. Vale para qualquer versão do app e também para o que for feito no Supabase (aparece como "Sistema").
+- Entrar, sair, abrir, exportar, gerar documento e trocar senha são avisados pelo **app**. Sem internet na hora, essas ações não são registradas.
+- Ninguém altera nem apaga a tabela `assistencia_registro` pelo app. Fotos aparecem só como "(imagem)" e senhas nunca são gravadas.
+- O registro não é apagado sozinho e guarda os dados de clientes excluídos. Para atender a um pedido de exclusão de dados pessoais, apague também as linhas do cliente nele, pelo SQL Editor.
 
 ## Exclusão lógica de produtos
 

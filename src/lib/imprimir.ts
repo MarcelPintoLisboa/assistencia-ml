@@ -2,6 +2,7 @@ import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import { Alert, Platform } from 'react-native';
 import { tr } from './idioma';
+import { registrarAcao } from './registro';
 
 export const A4 = { width: 595, height: 842 };
 
@@ -40,7 +41,8 @@ function imprimirNoNavegador(html: string) {
 }
 
 /** Abre a janela de impressão do sistema (impressoras Wi-Fi, Bluetooth compatíveis, AirPrint, Mopria…). */
-export async function imprimir(html: string, tamanho: Tamanho = A4) {
+export async function imprimir(html: string, titulo: string, tamanho: Tamanho = A4) {
+  registrarAcao('gerou', `${titulo} (impressão)`);
   try {
     if (desktop) return await desktop.imprimir(html, tamanho);
     if (Platform.OS === 'web') return imprimirNoNavegador(html);
@@ -51,7 +53,10 @@ export async function imprimir(html: string, tamanho: Tamanho = A4) {
 }
 
 /** Gera um PDF e abre o compartilhamento (WhatsApp, e-mail, app da impressora de etiquetas…). No desktop, salva o arquivo. */
-export async function compartilharPdf(html: string, titulo: string, tamanho: Tamanho = A4) {
+export async function compartilharPdf(html: string, titulo: string, tamanho: Tamanho = A4, noRegistro = titulo) {
+  // no navegador o PDF sai pela janela de impressão, que já registra
+  if (Platform.OS === 'web' && !desktop) return imprimir(html, noRegistro, tamanho);
+  registrarAcao('gerou', `${noRegistro} (PDF)`);
   if (desktop) {
     try {
       if (await desktop.salvarPdf(html, titulo, tamanho)) Alert.alert(tr('PDF salvo'), tr('O arquivo foi salvo e aberto.'));
@@ -60,7 +65,6 @@ export async function compartilharPdf(html: string, titulo: string, tamanho: Tam
     }
     return;
   }
-  if (Platform.OS === 'web') return imprimir(html, tamanho);
   try {
     const { uri } = await Print.printToFileAsync({ html, ...tamanho });
     if (await Sharing.isAvailableAsync()) {

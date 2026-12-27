@@ -155,7 +155,7 @@ export default function DetalheOrdem() {
           onPress={() => router.push({ pathname: '/etiqueta/[id]', params: { id: o.id } })}
           style={{ marginBottom: 10 }}
         />
-        <ListaDocumentos docs={docs} />
+        <ListaDocumentos docs={docs} de={`OS #${o.numero}`} />
 
         <Titulo>{tr('Procedimentos ')}{o.procedimentos.length > 0 && `(${feitos}/${o.procedimentos.length})`}</Titulo>
         <Card style={{ paddingVertical: 6 }}>

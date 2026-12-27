@@ -16,8 +16,8 @@ export interface Doc {
   destaque?: boolean;
 }
 
-/** Lista de documentos com ações de imprimir e gerar PDF. */
-export function ListaDocumentos({ docs }: { docs: Doc[] }) {
+/** Lista de documentos com ações de imprimir e gerar PDF. de: a OS ou venda, para o registro de ações (ex.: "Venda #12"). */
+export function ListaDocumentos({ docs, de }: { docs: Doc[]; de: string }) {
   return (
     <View style={{ gap: 10 }}>
       {docs.map((d) => (
@@ -35,7 +35,7 @@ export function ListaDocumentos({ docs }: { docs: Doc[] }) {
             accessibilityLabel={tr('Imprimir {0}', d.titulo)}
             onPress={() => {
               toque();
-              imprimir(d.html());
+              imprimir(d.html(), `${d.titulo} · ${de}`);
             }}
           >
             <Ionicons name="print-outline" size={20} color={colors.primary} />
@@ -46,7 +46,7 @@ export function ListaDocumentos({ docs }: { docs: Doc[] }) {
             accessibilityLabel={tr('Compartilhar PDF de {0}', d.titulo)}
             onPress={() => {
               toque();
-              compartilharPdf(d.html(), d.titulo);
+              compartilharPdf(d.html(), d.titulo, undefined, `${d.titulo} · ${de}`);
             }}
           >
             <Ionicons name="share-social-outline" size={20} color={colors.primary} />

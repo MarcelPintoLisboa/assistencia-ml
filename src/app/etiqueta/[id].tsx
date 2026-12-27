@@ -66,7 +66,7 @@ export default function ImprimirEtiqueta() {
         </Card>
 
         <View style={{ flexDirection: 'row', gap: 10, marginTop: 20 }}>
-          <Botao label={tr('Imprimir')} icon="print" onPress={() => imprimir(html(), pagina)} style={{ flex: 1 }} />
+          <Botao label={tr('Imprimir')} icon="print" onPress={() => imprimir(html(), `Etiqueta OS ${o.numero}`, pagina)} style={{ flex: 1 }} />
           <Botao label="PDF" variante="secundario" icon="share-social" onPress={() => compartilharPdf(html(), `Etiqueta OS ${o.numero}`, pagina)} style={{ flex: 1 }} />
         </View>
         <Text style={st.nota}>

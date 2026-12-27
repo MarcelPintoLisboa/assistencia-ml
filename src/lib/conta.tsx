@@ -6,6 +6,7 @@ import { useAuth } from './auth';
 import {
   consumirDestino, consumirEmpresaPedida, definirDestino, definirEmpresaAtiva, definirUsuario, empresaAtiva, esperarPendencias, lerEmpresaSalva, registrarTroca, salvarEmpresaEscolhida,
 } from './empresaAtiva';
+import { registrarAbertura, registrarAcao } from './registro';
 import { supabase } from './supabase';
 import type { Empresa, EmpresaDaConta, Membro } from './types';
 import { tr } from './idioma';
@@ -102,6 +103,7 @@ export function ContaProvider({ children }: { children: React.ReactNode }) {
     const dono = d.dono ?? (principal ? userId : null);
     const situacao: Situacao = principal ? 'ok' : d.situacao ?? (dono ? 'ok' : 'desativado');
     definirEmpresaAtiva(d.empresas ? dono : null);
+    if (dono && situacao === 'ok') registrarAbertura(userId, dono);
     setEstado({
       pronta: true, erro: '', situacao, dono, trocarSenha: !!d.trocar_senha, empresa: d.empresa ?? '', empresas: d.empresas ?? [],
       equipeDisponivel: true, admin: principal || !!d.admin, adminGeral: principal || !!d.admin_geral,
@@ -156,6 +158,7 @@ export function ContaProvider({ children }: { children: React.ReactNode }) {
           const { error: e2 } = await supabase.rpc('assistencia_senha_trocada');
           if (e2) throw e2;
         }
+        registrarAcao('trocou_senha');
         setEstado((s) => ({ ...s, trocarSenha: false }));
       },
     };
@@ -283,10 +286,11 @@ export async function alterarMembro(id: string, campos: Partial<Pick<Membro, 'no
 }
 
 /** Nova senha provisória. O administrador de empresa só consegue para quem não usa outra empresa ou outro app. */
-export async function redefinirSenha(id: string, senha: string) {
+export async function redefinirSenha(id: string, senha: string, email: string) {
   const { error } = await supabase.rpc('assistencia_redefinir_senha', { p_id: id, p_senha: senha });
   if (funcaoInexistente(error)) throw new Error(AVISO_SCRIPT);
   if (error) throw error;
+  registrarAcao('nova_senha', email); // só o e-mail: a senha nunca vai para o registro
 }
 
 /** Senha provisória simples de ditar: 3 letras + 4 números. */

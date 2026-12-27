@@ -12,7 +12,7 @@ import { tr } from '../../lib/idioma';
 
 // Usuários de uma empresa (sem parâmetro, a aberta).
 export default function Usuarios() {
-  const { ehAdmin, dono, email, empresa: nomeMinhaEmpresa } = useConta();
+  const { ehAdmin, ehAdminGeral, dono, email, empresa: nomeMinhaEmpresa } = useConta();
   const params = useLocalSearchParams<{ empresa?: string; nome?: string }>();
   const empresa = params.empresa || dono;
   const nomeEmpresa = empresa === dono ? nomeMinhaEmpresa : params.nome ?? '';
@@ -32,6 +32,9 @@ export default function Usuarios() {
   }, [empresa]);
 
   useFocusEffect(carregar);
+
+  // o administrador geral entra em todas as empresas sem ter cadastro nelas: a lista mostra a pessoa mesmo assim
+  const geralSemCadastro = ehAdminGeral && !!lista && !lista.some((m) => m.email === email);
 
   if (!ehAdmin) {
     return (
@@ -64,6 +67,20 @@ export default function Usuarios() {
         {!erro && lista?.length === 0 && (
           <Card>
             <Text style={{ color: colors.textSec }}>{tr('Nenhum usuário cadastrado. Toque em “Adicionar usuário”.')}</Text>
+          </Card>
+        )}
+        {geralSemCadastro && (
+          <Card style={{ marginBottom: 10 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+              <View style={st.avatar}>
+                <Ionicons name="shield-checkmark" size={20} color={colors.primary} />
+              </View>
+              <View style={{ flex: 1, gap: 4 }}>
+                <Text style={{ color: colors.text, fontWeight: '700' }} numberOfLines={1}>{email}{tr(' (você)')}</Text>
+                <Badge label={tr('Administrador geral')} color={colors.primary} />
+                <Text style={{ color: colors.textSec, fontSize: 12, lineHeight: 17 }}>{tr('Entra em todas as empresas, sem precisar de cadastro em cada uma.')}</Text>
+              </View>
+            </View>
           </Card>
         )}
         {lista && lista.length > 0 && (
