@@ -26,7 +26,9 @@ export default function EditarFornecedor() {
   const [endereco, setEndereco] = useState(atual?.endereco ?? '');
   const [notas, setNotas] = useState(atual?.notas ?? '');
 
-  const [foto, setFoto] = useState<string | null>(atual?.foto ?? null);
+  // undefined = não mexeu na foto (a do cadastro pode ainda estar chegando)
+  const [fotoNova, setFoto] = useState<string | null | undefined>(undefined);
+  const foto = fotoNova === undefined ? (atual?.foto ?? null) : fotoNova;
 
   const pegarFoto = async () => {
     try {
@@ -45,7 +47,8 @@ export default function EditarFornecedor() {
     try {
       await salvarFornecedor({
         id: atual?.id, nome: nome.trim(), contato: contato.trim(), telefone: telefone.trim(), email: email.trim(),
-        documento: documento.trim(), endereco: endereco.trim(), notas: notas.trim(), foto,
+        documento: documento.trim(), endereco: endereco.trim(), notas: notas.trim(),
+        ...(fotoNova !== undefined ? { foto: fotoNova } : {}),
       });
       router.back();
     } catch (e) {

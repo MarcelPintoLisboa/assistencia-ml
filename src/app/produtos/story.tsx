@@ -14,7 +14,7 @@ const web = Platform.OS === 'web';
 
 export default function StoryDoProduto() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { produtos, loja } = useDados();
+  const { produtos, loja, fotosProntas } = useDados();
   const p = produtos.find((x) => x.id === id);
   const { width, height } = useWindowDimensions();
   const alvo = useRef<ComponentRef<typeof View>>(null);
@@ -123,7 +123,7 @@ export default function StoryDoProduto() {
         )}
         {!p.foto && (
           <Text style={{ color: colors.warning, fontSize: 12, marginTop: 8, textAlign: 'center' }}>
-            {tr('Produto sem foto — adicione uma no cadastro para a arte ficar completa.')}
+            {fotosProntas ? tr('Produto sem foto — adicione uma no cadastro para a arte ficar completa.') : tr('Carregando a foto do produto…')}
           </Text>
         )}
       </View>

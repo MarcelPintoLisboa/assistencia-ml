@@ -119,8 +119,8 @@ export interface Fornecedor {
   email: string;
   /** CNPJ / CPF */
   documento: string;
-  /** Foto ou logo da empresa (data URI) */
-  foto: string | null;
+  /** Foto ou logo da empresa (data URI). undefined = ainda não carregada */
+  foto?: string | null;
   endereco: string;
   notas: string;
   criadoEm: string;
@@ -175,7 +175,7 @@ export interface Produto {
   ficha?: FichaEntrada | null;
   /** Modelo (ex.: PS5 Slim, Mini 4 Pro) — opcional, aparece no story */
   modelo?: string;
-  /** Foto do produto (data URI) — opcional */
+  /** Foto do produto (data URI) — opcional. undefined = sem foto ou ainda não carregada (ver fotosProntas) */
   foto?: string | null;
   /** Celular/WhatsApp para contato no story. Vazio = telefone da loja */
   celular?: string;

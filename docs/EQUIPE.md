@@ -16,6 +16,10 @@ O script `supabase/migrations/20261228_controle_de_acessos.sql` prepara o contro
 
 O script `supabase/migrations/20261229_impostos.sql` cria o cadastro de impostos estaduais e federais e guarda em cada venda quanto do total é de cada um. O total da venda não muda.
 
+O script `supabase/migrations/20261231_trava_por_empresa.sql` garante no banco que cada empresa só veja e altere os próprios cadastros, mesmo que uma tabela tenha outra regra mais aberta. Não altera nenhum dado.
+
+O script `supabase/migrations/20270101_desempenho.sql` cria os índices das consultas feitas ao abrir o app. Não altera nenhum dado nem regra de acesso.
+
 Depois do 20261225, **não rode de novo** o 20261124 nem o 20261224: eles trazem as regras antigas. Quem já usava o app e tinha dados vira automaticamente dono e administrador da própria empresa.
 
 Antes de rodar o script, o app continua funcionando como antes (cada conta com os próprios dados), mas as telas de acesso mostram um aviso pedindo o script.

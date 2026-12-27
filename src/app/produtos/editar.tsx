@@ -43,7 +43,9 @@ export default function EditarProduto() {
   const [produto3d, setProduto3d] = useState(p?.produto3d ?? false);
   const [ficha, setFicha] = useState<FichaEntrada>(p?.ficha ?? {});
   const [modelo, setModelo] = useState(p?.modelo ?? '');
-  const [foto, setFoto] = useState<string | null>(p?.foto ?? null);
+  // undefined = não mexeu na foto (a do cadastro pode ainda estar chegando)
+  const [fotoNova, setFoto] = useState<string | null | undefined>(undefined);
+  const foto = fotoNova === undefined ? (p?.foto ?? null) : fotoNova;
   const [celular, setCelular] = useState(p?.celular ?? '');
 
   const usaFornecedor = fornecedoresDisponiveis && pode('fornecedores.ver');
@@ -79,13 +81,12 @@ export default function EditarProduto() {
     if (!obrigatorios.conferir()) return null;
     // ficha vazia: não envia nada (ou limpa, se o produto já tinha uma)
     const fichaFinal = limparFicha(ficha) ?? (p?.ficha ? null : undefined);
-    // foto e modelo: só envia quando há valor ou quando estão sendo apagados
-    const fotoFinal = foto ?? (p?.foto ? null : undefined);
+    // modelo: só envia quando há valor ou quando está sendo apagado
     const modeloFinal = modelo.trim() || (p?.modelo ? '' : undefined);
     const celularFinal = celular.trim() || (p?.celular ? '' : undefined);
     const salvo = await salvarProduto({
       ...(fichaFinal !== undefined ? { ficha: fichaFinal } : {}),
-      ...(fotoFinal !== undefined ? { foto: fotoFinal } : {}),
+      ...(fotoNova !== undefined ? { foto: fotoNova } : {}),
       ...(modeloFinal !== undefined ? { modelo: modeloFinal } : {}),
       ...(celularFinal !== undefined ? { celular: celularFinal } : {}),
       id: p?.id,

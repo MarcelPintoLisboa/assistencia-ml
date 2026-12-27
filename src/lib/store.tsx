@@ -8,7 +8,7 @@ import { acompanhar } from './empresaAtiva';
 import type { ArquivoProdutos } from './arquivoProdutos';
 import { itensSemEstoque } from './estoque';
 import {
-  carregarDaNuvem, definirDono, enviarDiferencas, enviarTudo, removerModeloDaNuvem, salvarLojaNaNuvem, salvarModeloNaNuvem,
+  carregarDaNuvem, carregarFotos, type ComFotos, definirDono, enviarDiferencas, enviarTudo, removerModeloDaNuvem, salvarLojaNaNuvem, salvarModeloNaNuvem,
 } from './nuvem';
 import { separarImpostos, somaPercentuais } from './impostos';
 import { mensagemErro } from './supabase';
@@ -68,6 +68,10 @@ interface Ctx extends AppData {
   carregado: boolean;
   erroCarga: string;
   recarregar: () => Promise<void>;
+  /** false enquanto as fotos de produtos e fornecedores ainda estão chegando (vêm depois dos outros dados) */
+  fotosProntas: boolean;
+  /** Espera todas as fotos chegarem e devolve os dados completos. Rejeita se não der para carregar. */
+  esperarFotos: () => Promise<AppData>;
   salvarCliente: (c: Omit<Cliente, 'id' | 'criadoEm'> & { id?: string }) => Promise<Cliente>;
   removerCliente: (id: string) => Promise<void>;
   salvarOrdem: (o: NovaOrdem) => Promise<OrdemServico>;
@@ -156,6 +160,62 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     AsyncStorage.setItem(chaveAvisos, JSON.stringify(mapa)).catch(() => {});
   };
 
+  // Fotos: chegam em segundo plano, depois que o app já abriu
+  const [fotosProntas, setFotosProntas] = useState(false);
+  const vezFotos = useRef(0);
+  const cargaFotos = useRef<Promise<unknown>>(Promise.resolve());
+  useEffect(() => () => {
+    vezFotos.current++; // saiu da empresa: para de carregar
+  }, []);
+
+  const buscarFotos = useCallback(() => {
+    const vez = ++vezFotos.current;
+    const atual = () => vez === vezFotos.current;
+    const { produtos, fornecedores } = ref.current;
+    const antes = { produtos: new Map(produtos.map((p) => [p.id, p.foto])), fornecedores: new Map(fornecedores.map((f) => [f.id, f.foto])) };
+    const aoReceber = (chave: ComFotos, fotos: Map<string, string | null>) => {
+      // a foto trocada pela pessoa enquanto esta carga acontecia fica como está
+      const comFoto = <T extends { id: string; foto?: string | null }>(x: T): T => {
+        const foto = fotos.get(x.id);
+        return foto === undefined || foto === x.foto || x.foto !== antes[chave].get(x.id) ? x : { ...x, foto };
+      };
+      const d = ref.current;
+      ref.current = chave === 'produtos' ? { ...d, produtos: d.produtos.map(comFoto) } : { ...d, fornecedores: d.fornecedores.map(comFoto) };
+      setDados(ref.current);
+    };
+    const carregar = async () => {
+      // os excluídos não aparecem em nenhuma tela
+      const ids = { produtos: produtos.filter((p) => !p.excluido).map((p) => p.id), fornecedores: fornecedores.map((f) => f.id) };
+      for (let tentativa = 1; ; tentativa++) {
+        try {
+          await carregarFotos(ids, aoReceber, atual);
+          if (atual()) setFotosProntas(true);
+          return null;
+        } catch (e) {
+          if (!atual()) return null;
+          if (tentativa === 3) return e;
+          await new Promise((r) => setTimeout(r, 2000 * tentativa));
+        }
+      }
+    };
+    // termina com o erro (ou null), sem rejeitar: só esperarFotos() precisa saber
+    cargaFotos.current = carregar();
+  }, []);
+
+  const esperarFotos = useCallback(async () => {
+    for (let tentativa = 1; ; tentativa++) {
+      let carga: Promise<unknown>;
+      let erro: unknown;
+      do {
+        carga = cargaFotos.current;
+        erro = await carga;
+      } while (carga !== cargaFotos.current); // os dados foram recarregados enquanto esperava
+      if (!erro) return ref.current;
+      if (tentativa === 2) throw erro;
+      buscarFotos();
+    }
+  }, [buscarFotos]);
+
   const recarregar = useCallback(async () => {
     try {
       const [nuvem, txtAvisos] = await Promise.all([
@@ -167,8 +227,17 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       const d = nuvem.dados;
       d.ordens = d.ordens.map((o) => (avisos[o.id] ? { ...o, notificationId: avisos[o.id] } : o));
       d.agendamentos = d.agendamentos.map((a) => (avisos[a.id] ? { ...a, notificationId: avisos[a.id] } : a));
+      // ao recarregar, as fotos que já estavam na tela continuam até as da base chegarem
+      const fotos = new Map([...ref.current.produtos, ...ref.current.fornecedores].map((x) => [x.id, x.foto]));
+      const manterFoto = <T extends { id: string; foto?: string | null }>(x: T): T => {
+        const foto = x.foto === undefined ? fotos.get(x.id) : undefined;
+        return foto === undefined ? x : { ...x, foto };
+      };
+      d.produtos = d.produtos.map(manterFoto);
+      d.fornecedores = d.fornecedores.map(manterFoto);
       ref.current = d;
       setDados(d);
+      buscarFotos();
       setTiposDisponiveis(nuvem.tiposDisponiveis);
       setFornecedoresDisponiveis(nuvem.fornecedoresDisponiveis);
       setImpostosDisponiveis(nuvem.impostosDisponiveis);
@@ -184,7 +253,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     } finally {
       setCarregado(true);
     }
-  }, [chaveAvisos, dono]);
+  }, [chaveAvisos, dono, buscarFotos]);
 
   // Oferece enviar para a conta os dados que estavam salvos só neste aparelho (versão sem login)
   const oferecerDadosLocais = useCallback(async () => {
@@ -605,6 +674,8 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       carregado,
       erroCarga,
       recarregar,
+      fotosProntas,
+      esperarFotos,
       salvarCliente,
       removerCliente,
       salvarOrdem,
@@ -643,7 +714,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       ehAdmin,
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [dados, carregado, erroCarga, tiposDisponiveis, fornecedoresDisponiveis, impostosDisponiveis, modelos, ehAdmin, loja, nivel],
+    [dados, carregado, erroCarga, fotosProntas, tiposDisponiveis, fornecedoresDisponiveis, impostosDisponiveis, modelos, ehAdmin, loja, nivel],
   );
 
   return <DataContext.Provider value={valor}>{children}</DataContext.Provider>;

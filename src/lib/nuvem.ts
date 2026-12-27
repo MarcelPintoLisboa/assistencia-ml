@@ -70,12 +70,14 @@ const tipoApp = (r: Linha): TipoProduto => ({ id: r.id as string, nome: r.nome a
 
 const fornecedorDb = (f: Fornecedor): Linha => ({
   id: f.id, nome: f.nome, contato: f.contato, telefone: f.telefone, email: f.email, documento: f.documento,
-  endereco: f.endereco, notas: f.notas, foto: f.foto, criado_em: f.criadoEm,
+  endereco: f.endereco, notas: f.notas, criado_em: f.criadoEm,
+  // undefined = ainda não carregada: não envia, para não apagar a que está na base
+  ...(f.foto !== undefined ? { foto: f.foto } : {}),
 });
 const fornecedorApp = (r: Linha): Fornecedor => ({
   id: r.id as string, nome: r.nome as string, contato: r.contato as string, telefone: r.telefone as string,
   email: r.email as string, documento: r.documento as string, endereco: r.endereco as string, notas: r.notas as string,
-  foto: (r.foto as string) ?? null, criadoEm: r.criado_em as string,
+  foto: r.foto === undefined ? undefined : ((r.foto as string) ?? null), criadoEm: r.criado_em as string,
 });
 
 const impostoDb = (i: Imposto): Linha => ({ id: i.id, nome: i.nome, esfera: i.esfera, percentual: i.percentual, criado_em: i.criadoEm });
@@ -171,15 +173,69 @@ const TABELAS: { chave: Colecao; tabela: string; paraDb: (x: never) => Linha; pa
 
 const pedacos = <T,>(arr: T[], n: number) => Array.from({ length: Math.ceil(arr.length / n) }, (_, k) => arr.slice(k * n, k * n + n));
 
-async function lerTabela(tabela: string, ordem: string, asc = false): Promise<Linha[]> {
+async function lerTabela(tabela: string, ordem: string, asc = false, colunas = '*'): Promise<Linha[]> {
   const todos: Linha[] = [];
   for (let de = 0; ; de += 1000) {
-    const { data, error } = await supabase.from(tabela).select('*').order(ordem, { ascending: asc }).range(de, de + 999);
+    const { data, error } = await supabase.from(tabela).select(colunas).order(ordem, { ascending: asc }).range(de, de + 999);
     if (error) throw error;
-    todos.push(...(data as Linha[]));
+    todos.push(...(data as unknown as Linha[]));
     if (data.length < 1000) break;
   }
   return todos;
+}
+
+// As fotos ficam dentro da própria linha (data URI) e são quase todo o peso da carga: a abertura lê o
+// resto destas tabelas e carregarFotos() traz as fotos depois. Coluna nova na tabela entra aqui também.
+const SEM_FOTO: Record<string, string> = {
+  assistencia_produtos:
+    'id,nome,categoria,marca,sku,custo,preco,estoque,estoque_minimo,usado,ativo,criado_em,excluido,excluido_em,ficha,modelo,celular,produto_3d,fornecedor_id,impostos',
+  assistencia_fornecedores: 'id,nome,contato,telefone,email,documento,endereco,notas,criado_em',
+};
+async function lerSemFoto(tabela: string, ordem: string, asc = false) {
+  try {
+    return await lerTabela(tabela, ordem, asc, SEM_FOTO[tabela]);
+  } catch (e) {
+    // alguma coluna ainda não existe (script não rodado): lê tudo, como antes
+    if ((e as { code?: string }).code !== '42703') throw e;
+    return lerTabela(tabela, ordem, asc);
+  }
+}
+
+export type ComFotos = 'produtos' | 'fornecedores';
+/**
+ * Traz as fotos dos registros informados, em partes. aoReceber é chamado a cada grupo, com a foto (ou
+ * null) de cada id. Para quando continuar() devolver false.
+ */
+export async function carregarFotos(
+  ids: Record<ComFotos, string[]>, aoReceber: (chave: ComFotos, fotos: Map<string, string | null>) => void, continuar: () => boolean,
+) {
+  for (const chave of ['produtos', 'fornecedores'] as const) {
+    for (const grupo of pedacos(pedacos(ids[chave], 20), 4)) {
+      if (!continuar()) return;
+      const respostas = await Promise.all(grupo.map((parte) => supabase.from(`assistencia_${chave}`).select('id,foto').in('id', parte)));
+      const fotos = new Map<string, string | null>();
+      for (const { data, error } of respostas) {
+        if (error?.code === '42703') continue; // base ainda sem a coluna foto
+        if (error) throw error;
+        for (const r of data) fotos.set(r.id as string, (r.foto as string) ?? null);
+      }
+      if (!continuar()) return;
+      aoReceber(chave, fotos);
+    }
+  }
+}
+
+// Em um envio com várias linhas, o campo que falta em uma delas é gravado como vazio: as que têm foto
+// carregada e as que ainda não têm precisam ir separadas.
+function porCampos(linhas: Linha[]) {
+  const grupos = new Map<string, Linha[]>();
+  for (const l of linhas) {
+    const campos = Object.keys(l).sort().join();
+    const grupo = grupos.get(campos);
+    if (grupo) grupo.push(l);
+    else grupos.set(campos, [l]);
+  }
+  return [...grupos.values()];
 }
 
 // Colunas novas que podem ainda não existir (scripts 20261128, 20261227 e 20261229 não rodados).
@@ -195,7 +251,8 @@ async function enviar(tabela: string, linhas: Linha[]) {
   const ausentes = colunasAusentes.get(tabela) ?? new Set<string>();
   colunasAusentes.set(tabela, ausentes);
   // produtos e fornecedores levam a foto junto: partes menores para o envio não ficar pesado demais
-  for (const parte of pedacos(linhas, ['assistencia_produtos', 'assistencia_fornecedores'].includes(tabela) ? 25 : 300)) {
+  const partes = porCampos(linhas).flatMap((g) => pedacos(g, tabela in SEM_FOTO ? 25 : 300));
+  for (const parte of partes) {
     const montar = () =>
       parte.map((l) => {
         const linha = Object.fromEntries(Object.entries(l).filter(([k]) => !ausentes.has(k)));
@@ -224,7 +281,7 @@ const tabelaNaoExiste = (e: unknown) => ['PGRST205', '42P01'].includes((e as { c
 // Cadastro de uma tabela nova. null: não dá para cadastrar (script ainda não rodado)
 async function carregarCadastro<T>(tabela: string, script: string, paraApp: (r: Linha) => T): Promise<T[] | null> {
   try {
-    return (await lerTabela(tabela, 'nome', true)).map(paraApp);
+    return (await (tabela in SEM_FOTO ? lerSemFoto : lerTabela)(tabela, 'nome', true)).map(paraApp);
   } catch (e) {
     if (!tabelaNaoExiste(e)) throw e;
     console.warn(`[nuvem] sem a tabela ${tabela} — rode supabase/migrations/${script}.sql`);
@@ -268,7 +325,7 @@ export async function carregarDaNuvem(): Promise<{
     carregarTipos(),
     carregarCadastro('assistencia_fornecedores', '20261227_fornecedores', fornecedorApp),
     carregarCadastro('assistencia_impostos', '20261229_impostos', impostoApp),
-    lerTabela('assistencia_produtos', 'criado_em'),
+    lerSemFoto('assistencia_produtos', 'criado_em'),
     lerTabela('assistencia_vendas', 'numero'),
     lerTabela('assistencia_etiquetas', 'criado_em', true),
     supabase.from('assistencia_loja').select('*').maybeSingle(),

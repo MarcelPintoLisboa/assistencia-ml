@@ -23,7 +23,7 @@ export default function Produtos() {
   const g = useGrade();
   const desktop = useDesktop();
   const deitado = useDeitado();
-  const { produtos: todos, tipos, tipo, fornecedores, fornecedor, loja, removerProdutos, importarProdutos, pode } = useDados();
+  const { produtos: todos, tipos, tipo, fornecedores, fornecedor, loja, removerProdutos, importarProdutos, esperarFotos, pode } = useDados();
   const { empresa } = useConta();
   const nomeEmpresa = loja.nome || empresa;
   // produtos excluídos (exclusão lógica) não aparecem
@@ -88,7 +88,10 @@ export default function Produtos() {
     setOcupado(tr('Exportando…'));
     let salvou = false;
     try {
-      salvou = await salvarJson(nomeDoArquivo(nomeEmpresa), montarArquivo(escolhidos, tipos, pode('fornecedores.ver') ? fornecedores : [], nomeEmpresa, pode('produtos.custo')));
+      // o arquivo leva as fotos: não pode sair antes de elas chegarem
+      const completos = await esperarFotos();
+      const paraArquivo = completos.produtos.filter((p) => ids.includes(p.id));
+      salvou = await salvarJson(nomeDoArquivo(nomeEmpresa), montarArquivo(paraArquivo, tipos, pode('fornecedores.ver') ? completos.fornecedores : [], nomeEmpresa, pode('produtos.custo')));
     } catch (e) {
       Alert.alert(tr('Não foi possível exportar'), mensagemErro(e));
     } finally {

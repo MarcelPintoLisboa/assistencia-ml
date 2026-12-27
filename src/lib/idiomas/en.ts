@@ -474,6 +474,7 @@ export const en: Record<string, string> = {
   '→ cole. Quem tocar no adesivo abre uma conversa com você já citando o produto.': '→ paste. Whoever taps the sticker opens a chat with you already mentioning the product.',
   'Copiar link do WhatsApp': 'Copy WhatsApp link',
   'Sem celular para contato: informe no cadastro do produto ou o telefone da loja em Empresa e documentos.': 'No contact number: add it to the product or set the store phone in Company and documents.',
+  'Carregando a foto do produto…': 'Loading the product photo…',
   'Produto sem foto — adicione uma no cadastro para a arte ficar completa.': 'Product without a photo — add one to complete the artwork.',
   'Excluir tipo': 'Delete type',
   'Excluir o tipo "{0}"?': 'Delete the type "{0}"?',
